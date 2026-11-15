@@ -382,7 +382,7 @@
 						<h2 class="mb-4 text-2xl font-semibold">Scan analytics · last 30 days</h2>
 						<p class="mb-4 text-sm text-slate-600">
 							Openings of your tracked link. Dates follow your device’s time zone. Visitor counts
-							are approximate; shared links and previews may also open this URL.
+							are approximate because visitor identifiers reset at midnight UTC.
 						</p>
 						{#if analytics}
 							<div class="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">

@@ -273,6 +273,18 @@ try {
 			);
 		}
 	});
+	await check('rate-limited login returns Retry-After before looking up the account', async () => {
+		db.query = async () => [{ retry_after: 120 }];
+		users.findByEmail = fail;
+		const loginEvent = event('/api/auth/login', {
+			method: 'POST',
+			body: { email: 'test@example.com', password: 'TestPassword123' }
+		});
+		loginEvent.getClientAddress = () => '192.0.2.1';
+		const response = await login.POST(loginEvent);
+		assert.equal(response.status, 429);
+		assert.equal(response.headers.get('retry-after'), '120');
+	});
 	await check(
 		'login and registration create cookies without exposing passwords or tokens',
 		async () => {
@@ -296,6 +308,8 @@ try {
 				method: 'POST',
 				body: { email: profile.email, password }
 			});
+			db.query = async () => [{ retry_after: 0 }];
+			loginEvent.getClientAddress = () => '192.0.2.1';
 			loginEvent.cookies = cookies;
 			const loginResponse = await login.POST(loginEvent);
 			assert.equal(loginResponse.status, 200);

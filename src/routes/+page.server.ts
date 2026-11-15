@@ -40,10 +40,15 @@ export const load: PageServerLoad = async ({ parent, setHeaders, locals, cookies
 			[locals.user!.user_id]
 		);
 		const daily = await db.query<{ day: string; total: number }>(
-			`SELECT d.day::date::text AS day, count(s.id)::int AS total
-		 FROM generate_series((now() AT TIME ZONE $2)::date-13,(now() AT TIME ZONE $2)::date,interval '1 day') d(day)
+			`SELECT d.day::text AS day, count(s.id)::int AS total
+		 FROM (
+		   SELECT (now() AT TIME ZONE $2)::date - days_ago AS day
+		   FROM generate_series(0, 13) AS offsets(days_ago)
+		 ) d
 		 LEFT JOIN (scan_events s JOIN campaigns c ON c.campaign_id=s.campaign_id AND c.user_id=$1)
-		 ON (s.occurred_at AT TIME ZONE $2)::date=d.day::date GROUP BY d.day ORDER BY d.day`,
+		 ON s.occurred_at >= (d.day::timestamp AT TIME ZONE $2)
+		 AND s.occurred_at < ((d.day + 1)::timestamp AT TIME ZONE $2)
+		 GROUP BY d.day ORDER BY d.day`,
 			[locals.user!.user_id, timeZone]
 		);
 		return {

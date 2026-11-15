@@ -1,5 +1,9 @@
 # Development backend migration
 
+007_login_rate_limits.sql adds shared counters for password sign-in. Apply it before
+starting the updated app. Run `node scripts/migrate-development.mjs 007_login_rate_limits`
+against the selected development database. The production migration runner includes it.
+
 006_social_accounts.sql adds provider/subject identities for Google and Microsoft.
 Matching email never links accounts automatically. The development migration and
 fixture test can run independently of provider credentials. See docs/social-sign-in.md

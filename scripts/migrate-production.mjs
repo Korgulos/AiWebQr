@@ -16,7 +16,8 @@ const versions = [
 	'003_campaign_purposes',
 	'004_public_ids',
 	'005_campaign_qr_gallery',
-	'006_social_accounts'
+	'006_social_accounts',
+	'007_login_rate_limits'
 ];
 const client = new pg.Client({
 	connectionString: env.DATABASE_URL,

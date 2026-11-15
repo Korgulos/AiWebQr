@@ -1,12 +1,13 @@
 import * as bcrypt from 'bcrypt';
 import { createSession, requireSessionSecret } from '$lib/server/session';
+import { loginRetryAfter } from '$lib/server/login-rate-limit';
 import { users } from '$lib/server/db';
 import type { RequestHandler } from './$types';
 import { json } from '@sveltejs/kit';
 import { completeSocialLink } from '$lib/server/social-link';
 import { SocialAccountError } from '$lib/server/social-accounts';
 
-export const POST: RequestHandler = async ({ request, cookies }) => {
+export const POST: RequestHandler = async ({ request, cookies, getClientAddress }) => {
 	try {
 		const payload = await request.json().catch(() => null);
 		if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
@@ -18,7 +19,7 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 		if (
 			typeof email !== 'string' ||
 			typeof password !== 'string' ||
-			!email ||
+			!email.trim() ||
 			!password ||
 			email.length > 60 ||
 			new TextEncoder().encode(password).length > 72
@@ -26,7 +27,14 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 			return json({ error: 'Email and password are required' }, { status: 400 });
 		}
 
-		requireSessionSecret();
+		const secret = requireSessionSecret();
+		const retryAfter = await loginRetryAfter(email, getClientAddress(), secret);
+		if (retryAfter > 0) {
+			return json(
+				{ error: 'Too many sign-in attempts. Try again later.' },
+				{ status: 429, headers: { 'Retry-After': String(retryAfter) } }
+			);
+		}
 
 		// Find user by email
 		const user = await users.findByEmail(email.trim());

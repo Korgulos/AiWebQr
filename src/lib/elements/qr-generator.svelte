@@ -1,7 +1,5 @@
 <script lang="ts">
 	import {
-		bodyShapes,
-		eyeShapes,
 		qrFrames,
 		baseBodyShape,
 		hasFrameLabel,
@@ -11,8 +9,7 @@
 		type BodyShape,
 		type FrameStyle
 	} from '$lib/qr-design';
-	import EyeColorControl from '$lib/elements/eye-color-control.svelte';
-	import EyeShapePreview from '$lib/elements/eye-shape-preview.svelte';
+	import QRStyleControls from '$lib/elements/qr-style-controls.svelte';
 	import ContentForm from '$lib/elements/qr-content-form.svelte';
 	import {
 		buildQRContent,
@@ -111,9 +108,6 @@
 	let logoPadding = $state(4);
 	let hideLogoDots = $state(true);
 	let logoInput: HTMLInputElement | undefined = $state();
-	const bodyStyles = bodyShapes;
-	const frameStyles = eyeShapes;
-	const ballStyles = eyeShapes;
 	const templates = [
 		{
 			name: 'Classic',
@@ -528,178 +522,29 @@
 						></summary
 					>
 					<div class="section-body space-y-5">
-						<div class="flex flex-wrap gap-4 text-sm">
-							<label class="flex items-center gap-2"
-								><input
-									type="radio"
-									name="qr-color-mode"
-									checked={!useGradient}
-									onchange={() => (useGradient = false)}
-								/>Single color</label
-							><label class="flex items-center gap-2"
-								><input
-									type="radio"
-									name="qr-color-mode"
-									checked={useGradient}
-									onchange={() => (useGradient = true)}
-								/>Color gradient</label
-							>
-						</div>
-						<div class="grid grid-cols-2 gap-4">
-							{#if useGradient}
-								<label class="color-field"
-									>Start color<input type="color" bind:value={gradientColor1} /><span
-										>{gradientColor1}</span
-									></label
-								>
-								<label class="color-field"
-									>End color<input type="color" bind:value={gradientColor2} /><span
-										>{gradientColor2}</span
-									></label
-								>
-							{:else}
-								<label class="color-field"
-									>Foreground<input type="color" bind:value={mainColor} /><span>{mainColor}</span
-									></label
-								>
-							{/if}
-							<label class="color-field"
-								>Background<input
-									type="color"
-									bind:value={backgroundColor}
-									disabled={transparent}
-								/><span>{transparent ? 'Transparent' : backgroundColor}</span></label
-							>
-						</div>
-						{#if useGradient}<div class="grid grid-cols-2 gap-4">
-								<label class="field-label"
-									>Gradient type<select bind:value={gradientType} class="mt-2 w-full"
-										><option value="linear">Linear</option><option value="radial">Radial</option
-										></select
-									></label
-								><label class="field-label"
-									>Rotation · {gradientRotation}°<input
-										type="range"
-										min="0"
-										max="360"
-										bind:value={gradientRotation}
-										class="mt-4 w-full"
-									/></label
-								>
-							</div>{/if}
-						<label class="flex items-center gap-2 text-sm text-slate-700"
-							><input type="checkbox" bind:checked={transparent} />Transparent background</label
-						>
-						{#if lowContrast}<p
-								role="status"
-								class="rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-900"
-							>
-								Low contrast can make your QR code harder to scan. Use darker foreground colors and
-								a lighter background.
-							</p>{/if}
-						<div class="space-y-5 border-t border-slate-200 pt-5">
-							<div>
-								<p class="field-label mb-3">Body shape</p>
-								<div class="flex flex-wrap gap-2">
-									{#each bodyStyles as shape}<button
-											type="button"
-											class="shape-choice"
-											class:chosen={bodyStyle === shape}
-											aria-label={`Body: ${shape}`}
-											aria-pressed={bodyStyle === shape}
-											onclick={() => (bodyStyle = shape)}
-											><svg viewBox="0 0 36 36" class="size-9" aria-hidden="true">
-												{#each [0, 1, 2] as row}{#each [0, 1, 2] as col}
-														{#if shape === 'diamond'}
-															<polygon
-																points={`${7 + col * 11},${3 + row * 11} ${11 + col * 11},${7 + row * 11} ${7 + col * 11},${11 + row * 11} ${3 + col * 11},${7 + row * 11}`}
-																fill="currentColor"
-															/>
-														{:else if shape === 'small-dots'}
-															<circle
-																cx={7 + col * 11}
-																cy={7 + row * 11}
-																r="3"
-																fill="currentColor"
-															/>
-														{:else}
-															<rect
-																x={3 + col * 11}
-																y={3 + row * 11}
-																width={shape === 'vertical-bars' ? 5 : 8}
-																height={shape === 'horizontal-bars' ? 5 : 8}
-																rx={shape === 'square' || shape.includes('bars')
-																	? 0
-																	: shape === 'dots' || shape === 'extra-rounded'
-																		? 4
-																		: shape === 'rounded'
-																			? 2
-																			: (row + col) % 2
-																				? 0
-																				: 4}
-																fill="currentColor"
-															/>
-														{/if}
-													{/each}{/each}</svg
-											><span>{shape.replaceAll('-', ' ')}</span></button
-										>{/each}
-								</div>
-							</div>
-							<div>
-								<p class="field-label mb-3">Eye frame shape</p>
-								<div class="flex flex-wrap gap-2">
-									{#each frameStyles as shape}<button
-											type="button"
-											class="shape-choice"
-											class:chosen={frameStyle === shape}
-											aria-label={`Eye frame: ${shape}`}
-											aria-pressed={frameStyle === shape}
-											onclick={() => (frameStyle = shape)}
-											><EyeShapePreview {shape} ring={true} /><span
-												>{shape.replaceAll('-', ' ')}</span
-											></button
-										>{/each}
-								</div>
-							</div>
-							<div>
-								<p class="field-label mb-3">Eye center shape</p>
-								<div class="flex flex-wrap gap-2">
-									{#each ballStyles as shape}<button
-											type="button"
-											class="shape-choice"
-											class:chosen={ballStyle === shape}
-											aria-label={`Eye center: ${shape}`}
-											aria-pressed={ballStyle === shape}
-											onclick={() => (ballStyle = shape)}
-											><EyeShapePreview {shape} /><span>{shape.replaceAll('-', ' ')}</span></button
-										>{/each}
-								</div>
-							</div>
-							<label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"
-								><input type="checkbox" bind:checked={customEyes} />Custom Eye Color</label
-							>
-							{#if customEyes}
-								<div class="grid gap-4 sm:grid-cols-2">
-									<EyeColorControl
-										label="Eye frame"
-										bind:mode={eyeFrameMode}
-										bind:color={eyeFrameColor}
-										bind:endColor={eyeFrameEndColor}
-										bind:rotation={eyeFrameRotation}
-									/>
-									<EyeColorControl
-										label="Eye center"
-										bind:mode={eyeBallMode}
-										bind:color={eyeBallColor}
-										bind:endColor={eyeBallEndColor}
-										bind:rotation={eyeBallRotation}
-									/>
-								</div>
-							{/if}
-							<p class="text-xs text-slate-500 dark:text-slate-400">
-								When disabled, eyes follow the foreground color or gradient.
-							</p>
-						</div>
+						<QRStyleControls
+							bind:mainColor
+							bind:backgroundColor
+							bind:gradientColor1
+							bind:gradientColor2
+							bind:eyeFrameColor
+							bind:eyeBallColor
+							bind:eyeFrameEndColor
+							bind:eyeBallEndColor
+							bind:transparent
+							bind:useGradient
+							bind:customEyes
+							bind:gradientRotation
+							bind:eyeFrameRotation
+							bind:eyeBallRotation
+							bind:gradientType
+							bind:eyeFrameMode
+							bind:eyeBallMode
+							bind:bodyStyle
+							bind:frameStyle
+							bind:ballStyle
+							{lowContrast}
+						/>
 					</div>
 				</details>
 				<details class="design-section" open={expandLogo}>

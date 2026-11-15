@@ -91,6 +91,24 @@ try {
 		2
 	);
 	console.log('PASS dashboard: anonymous, empty state, owner isolation, totals and 14-day series');
+	// The same UTC-day fingerprint can appear on both sides of local midnight.
+	await pool.query(
+		`UPDATE scan_events
+		 SET occurred_at = ((now() AT TIME ZONE 'Asia/Tokyo')::date - 1)::timestamp
+		     AT TIME ZONE 'Asia/Tokyo'
+		     + CASE WHEN id = $1 THEN interval '-1 minute' ELSE interval '1 minute' END
+		 WHERE campaign_id = $2`,
+		[rows.rows[0].id, id]
+	);
+	const localEvent = event();
+	localEvent.url.searchParams.set('timeZone', 'Asia/Tokyo');
+	const localResult = await (await analytics.GET(localEvent)).json();
+	assert.deepEqual(
+		localResult.daily.map((day) => day.visitors),
+		[1, 1]
+	);
+	assert.equal(localResult.summary.daily_visitor_sum, 2);
+
 	const creation = await server.ssrLoadModule('/src/routes/api/campaigns/+server.ts');
 	const view = await server.ssrLoadModule('/src/routes/view/[id]/+page.server.ts');
 	const valuesByType = {

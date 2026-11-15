@@ -14,16 +14,20 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 	);
 	if (!owned.length) return json({ error: 'Campaign not found' }, { status: 404 });
 	const id = (owned[0] as { campaign_id: number }).campaign_id;
-	const summary = await db.query(
+	const summary = await db.query<{
+		total: number;
+		human: number;
+		bots: number;
+		rapid_repeats: number;
+	}>(
 		`SELECT count(*)::int AS total,
 	 count(*) FILTER(WHERE NOT is_bot)::int AS human,
 	 count(*) FILTER(WHERE is_bot)::int AS bots,
-	 count(*) FILTER(WHERE NOT is_bot AND is_rapid_repeat)::int AS rapid_repeats,
-	 count(DISTINCT visitor_hash) FILTER(WHERE NOT is_bot)::int AS daily_visitor_sum
+	 count(*) FILTER(WHERE NOT is_bot AND is_rapid_repeat)::int AS rapid_repeats
 	 FROM scan_events WHERE campaign_id=$1 AND occurred_at >= now()-interval '30 days'`,
 		[id]
 	);
-	const daily = await db.query(
+	const daily = await db.query<{ day: string; total: number; visitors: number }>(
 		`SELECT (occurred_at AT TIME ZONE $2)::date::text AS day, count(*)::int AS total,
 	 count(DISTINCT visitor_hash) FILTER(WHERE NOT is_bot)::int AS visitors FROM scan_events
 	 WHERE campaign_id=$1 AND occurred_at >= now()-interval '30 days' GROUP BY 1 ORDER BY 1`,
@@ -35,7 +39,15 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		[id]
 	);
 	return json(
-		{ summary: summary[0], daily, devices, timeZone },
+		{
+			summary: {
+				...summary[0],
+				daily_visitor_sum: daily.reduce((sum, day) => sum + day.visitors, 0)
+			},
+			daily,
+			devices,
+			timeZone
+		},
 		{ headers: { 'Cache-Control': 'private, no-store' } }
 	);
 };

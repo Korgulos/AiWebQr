@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: aiwebqr
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: ORIGIN="$RENDER_EXTERNAL_URL" node build
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 24.14.1
+      - key: ADDRESS_HEADER
+        value: CF-Connecting-IP
+      - key: BODY_SIZE_LIMIT
+        value: 4M
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ANALYTICS_SECRET
+        generateValue: true
