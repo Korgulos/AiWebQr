@@ -5,7 +5,30 @@
 	import { authStore } from '$lib/stores/authStore';
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
-	let { children, data } = $props();
+	import {
+		readAnalyticsPreference,
+		saveAnalyticsPreference,
+		trackAnalyticsPage
+	} from '$lib/client/analytics';
+	import type { LayoutProps } from './$types';
+	let { children, data }: LayoutProps = $props();
+	let mounted = $state(false);
+	let analyticsPreference = $state<ReturnType<typeof readAnalyticsPreference>>();
+	const showAnalytics = $derived(
+		mounted &&
+			data.analyticsId &&
+			page.route.id &&
+			!['/view/[id]', '/analytics-draft'].includes(page.route.id)
+	);
+	function setAnalyticsPreference(preference: 'allow' | 'deny') {
+		saveAnalyticsPreference(preference);
+		analyticsPreference = preference;
+	}
+	$effect(() => {
+		if (mounted && data.analyticsId && analyticsPreference === 'allow') {
+			trackAnalyticsPage(data.analyticsId, page.url, page.route.id);
+		}
+	});
 	const publicDescriptions: Record<string, string> = {
 		...Object.fromEntries(qrTools.map((tool) => [`/${tool.slug}`, tool.description])),
 		'/': 'Free QR code generator with custom colors, logos and shapes. Create QR codes online and download PNG or SVG files without signing up.',
@@ -61,6 +84,8 @@
 		authStore.setUser(data.user);
 	});
 	onMount(() => {
+		analyticsPreference = readAnalyticsPreference();
+		mounted = true;
 		const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		const current = document.cookie
 			.split('; ')
@@ -106,3 +131,43 @@
 	<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1220" />
 </svelte:head>
 {@render children()}
+
+{#if showAnalytics && (!analyticsPreference || page.route.id === '/privacy')}
+	<section
+		id="analytics-preferences"
+		aria-labelledby="analytics-heading"
+		class={page.route.id === '/privacy'
+			? 'mx-auto max-w-3xl px-5 pb-12'
+			: 'fixed inset-x-3 bottom-3 z-50 mx-auto max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-lg'}
+	>
+		<h2 id="analytics-heading" class="font-semibold text-slate-950">Analytics cookies</h2>
+		<p class="mt-1 text-sm text-slate-700">
+			Allow Google Analytics to measure how you use QR Gen Me. You can change your choice in the
+			<a class="underline" href="/privacy#analytics-preferences">Privacy Policy</a>.
+		</p>
+		{#if page.route.id === '/privacy'}
+			<p class="mt-1 text-sm text-slate-700">
+				<a class="underline" href="https://policies.google.com/technologies/partner-sites">
+					How Google uses data from sites that use its services
+				</a>
+			</p>
+		{/if}
+		{#if analyticsPreference}
+			<p role="status" class="mt-1 text-sm text-slate-700">
+				Analytics cookies are {analyticsPreference === 'allow' ? 'on' : 'off'}.
+			</p>
+		{/if}
+		<div class="mt-3 flex flex-wrap gap-2">
+			<button
+				type="button"
+				class="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-900"
+				onclick={() => setAnalyticsPreference('allow')}>Allow analytics</button
+			>
+			<button
+				type="button"
+				class="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-900"
+				onclick={() => setAnalyticsPreference('deny')}>Decline analytics</button
+			>
+		</div>
+	</section>
+{/if}

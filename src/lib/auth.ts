@@ -1,5 +1,6 @@
 import { authStore, type AuthUser } from './stores/authStore';
 import { invalidateAll } from '$app/navigation';
+import { trackAnalytics } from '$lib/client/analytics';
 
 interface AuthResponse {
 	error?: string;
@@ -36,6 +37,7 @@ export async function register(
 			throw new Error(data.error || 'Registration failed');
 		}
 
+		trackAnalytics('sign_up', { method: 'email' });
 		authStore.setUser(data);
 		await invalidateAll();
 		return { user: data };

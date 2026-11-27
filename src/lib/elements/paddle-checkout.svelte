@@ -48,6 +48,7 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { trackAnalytics } from '$lib/client/analytics';
 
 	let { clientToken, sandbox, transactionId, email, paymentUpdate, oncomplete }: {
 		clientToken: string;
@@ -61,11 +62,13 @@
 	let loaded = $state(false);
 	let order = $state<Order>();
 	type Order = {
+		transaction_id: string;
 		currency_code: string;
 		totals: { subtotal: number; tax: number; total: number; discount?: number; credit?: number; balance?: number };
 		recurring_totals?: { total: number } | null;
 		items: { billing_cycle?: { interval: string; frequency: number } | null }[];
 	};
+	const pro = { item_id: 'qr-gen-me-pro', item_name: 'QR Gen Me Pro' };
 
 	const price = (amount: number, currency: string) =>
 		new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'code' }).format(amount);
@@ -77,10 +80,37 @@
 	onMount(() => {
 		let active = true;
 		let paddle: Paddle | undefined;
+		let measuredCheckout = false;
+		let measuredPurchase = false;
 		const receive = ({ name, data: payload }: CheckoutEvent) => {
-			if (name === 'checkout.loaded') loaded = true;
+			const isProCheckout = !sandbox && !paymentUpdate && payload?.transaction_id === transactionId;
+			if (name === 'checkout.loaded') {
+				loaded = true;
+				if (!measuredCheckout && isProCheckout) {
+					measuredCheckout = true;
+					trackAnalytics('begin_checkout', { items: [pro] });
+				}
+			}
 			if (payload?.totals && payload.currency_code && Array.isArray(payload.items)) order = payload;
-			if (name === 'checkout.completed') oncomplete?.();
+			if (name === 'checkout.completed') {
+				if (
+					!measuredPurchase && isProCheckout && payload?.totals && /^[A-Z]{3}$/.test(payload.currency_code)
+				) {
+					const { subtotal, discount = 0, tax } = payload.totals;
+					const value = Number((subtotal - discount).toFixed(3));
+					if (Number.isFinite(value) && value >= 0 && Number.isFinite(tax)) {
+						measuredPurchase = true;
+						trackAnalytics('purchase', {
+							transaction_id: transactionId,
+							currency: payload.currency_code,
+							value,
+							tax,
+							items: [{ ...pro, price: value, quantity: 1 }]
+						});
+					}
+				}
+				oncomplete?.();
+			}
 			if (name === 'checkout.error') unavailable();
 		};
 		const unavailable = () => {

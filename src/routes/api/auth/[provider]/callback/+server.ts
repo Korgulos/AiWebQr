@@ -6,8 +6,14 @@ import {
 	isProvider,
 	safeReturnTo
 } from '$lib/server/social-auth';
-import { resolveSocialAccount, SocialAccountError } from '$lib/server/social-accounts';
+import { resolveSocialAccountWithStatus, SocialAccountError } from '$lib/server/social-accounts';
 import { createSession } from '$lib/server/session';
+import {
+	analyticsMeasurementId,
+	analyticsPreferenceCookie,
+	analyticsSignupCookie
+} from '$lib/analytics';
+import { env } from '$env/dynamic/public';
 import {
 	completeSocialLink,
 	prepareSocialLink,
@@ -33,11 +39,14 @@ export const GET: RequestHandler = async ({ params, url, cookies, locals }) => {
 	let destination: string;
 	try {
 		const identity = await fetchSocialIdentity(provider, code, flow);
-		let user;
+		let account;
 		try {
-			user = flow.pendingLinkId
-				? await existingSocialLinkUser(identity, cookies, flow.pendingLinkId)
-				: await resolveSocialAccount(identity, flow.linkUserId);
+			account = flow.pendingLinkId
+				? {
+						user: await existingSocialLinkUser(identity, cookies, flow.pendingLinkId),
+						created: false
+					}
+				: await resolveSocialAccountWithStatus(identity, flow.linkUserId);
 		} catch (err) {
 			if (
 				!(err instanceof SocialAccountError) ||
@@ -49,10 +58,23 @@ export const GET: RequestHandler = async ({ params, url, cookies, locals }) => {
 			await prepareSocialLink(identity, cookies, safeReturnTo(flow.returnTo));
 			redirect(303, '/login?linkAccount=1');
 		}
+		const { user, created } = account;
 		const linkedReturn = flow.pendingLinkId
 			? await completeSocialLink(cookies, user, flow.pendingLinkId)
 			: null;
 		createSession(user.user_id, cookies, user.session_version || 0);
+		if (
+			created &&
+			analyticsMeasurementId(env.PUBLIC_GA_MEASUREMENT_ID) &&
+			cookies.get(analyticsPreferenceCookie) === 'allow'
+		) {
+			cookies.set(analyticsSignupCookie, provider, {
+				path: '/',
+				maxAge: 120,
+				httpOnly: false,
+				sameSite: 'lax'
+			});
+		}
 		destination = flow.linkUserId
 			? '/settings?connected=1'
 			: safeReturnTo(linkedReturn ?? flow.returnTo);

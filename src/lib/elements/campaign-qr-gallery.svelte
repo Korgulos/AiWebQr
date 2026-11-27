@@ -1,5 +1,6 @@
 <script lang="ts">
 	import LocalDate from '$lib/elements/local-date.svelte';
+	import { trackAnalytics } from '$lib/client/analytics';
 	let { campaignId, revision = 0 }: { campaignId: string; revision?: number } = $props();
 	type Design = {
 		design_id: string;
@@ -36,11 +37,15 @@
 			const response = await fetch(design.image_url, { credentials: 'omit' });
 			if (!response.ok) throw new Error();
 			const url = URL.createObjectURL(await response.blob());
+			const fileFormat = design.mime_type === 'image/gif' ? 'gif' : 'png';
 			const link = document.createElement('a');
 			link.href = url;
-			link.download = `campaign-qr-${design.design_id}.${design.mime_type === 'image/gif' ? 'gif' : 'png'}`;
+			link.download = `campaign-qr-${design.design_id}.${fileFormat}`;
 			link.click();
 			setTimeout(() => URL.revokeObjectURL(url), 10000);
+			if (design.mode === 'standard' || design.mode === 'artistic') {
+				trackAnalytics('qr_download', { generator: design.mode, file_format: fileFormat });
+			}
 		} catch {
 			error = 'Could not download image. Open the preview to save it.';
 		}

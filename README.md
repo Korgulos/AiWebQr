@@ -38,6 +38,10 @@ Account settings support profile details, username, a cropped avatar, provider c
 
 The homepage dashboard and campaign details show scan summaries, daily activity and device information. Collection requires `ANALYTICS_SECRET`; valid redirects continue working if analytics is disabled or a write fails. Only GET requests count, and inactive or expired links are rejected. Analytics identifies bots and rapid repeats, and uses daily, campaign-specific HMAC visitor identifiers instead of storing raw IP addresses. Visitor counts are estimates, not unique people across an entire month. Visible dates and daily buckets use the browser's time zone; visitor identifiers rotate at UTC day boundaries.
 
+For optional Google Analytics 4 site analytics, create a Web stream for `https://www.qr-gen-me.com` and turn off Enhanced measurement for that stream. The app sends its own page views and events with limited fields. Set `PUBLIC_GA_MEASUREMENT_ID` to the stream's `G-...` ID in the environment and redeploy. Visitors can opt in via the banner and change their choice on the Privacy Policy page.
+
+To verify setup, allow analytics and check GA4 Realtime or Tag Assistant while navigating the site and downloading a QR code. The app records `qr_download`, `sign_up`, `begin_checkout` and `purchase`. Register `generator`, `file_format` and `qr_type` as event-scoped custom dimensions to report on QR download details. `purchase` measures the initial Pro checkout completed in Paddle, including the transaction ID, currency, value and tax. Renewals, payment-method updates and Paddle sandbox checkouts are excluded. Use UTM values that contain no personal information.
+
 ## Local development
 
 Use Node.js 22 and npm with the committed lockfile:

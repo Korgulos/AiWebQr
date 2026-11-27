@@ -25,6 +25,7 @@
 	import { page } from '$app/state';
 	import SavedQRStyles from './saved-qr-styles.svelte';
 	import type { QRStyle } from '$lib/qr-style-preset';
+	import { trackAnalytics } from '$lib/client/analytics';
 
 	let {
 		fixedContent = '',
@@ -373,16 +374,19 @@
 	}
 	async function downloadQR() {
 		if (!qrCode || !content.value || isLoading) return;
+		const fileFormat = format;
+		const qrType = contentType;
 		try {
-			const blob = await exportQR(qrCode, format);
+			const blob = await exportQR(qrCode, fileFormat);
 			const url = URL.createObjectURL(blob);
 			const link = document.createElement('a');
 			link.href = url;
-			link.download = `qr-gen-me-${contentType}.${format}`;
+			link.download = `qr-gen-me-${qrType}.${fileFormat}`;
 			document.body.appendChild(link);
 			link.click();
 			link.remove();
 			setTimeout(() => URL.revokeObjectURL(url), 10000);
+			trackAnalytics('qr_download', { generator: 'standard', file_format: fileFormat, qr_type: qrType });
 		} catch {
 			error = 'Unable to download. Please try again.';
 		}

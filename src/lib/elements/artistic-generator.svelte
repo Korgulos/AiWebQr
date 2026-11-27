@@ -3,6 +3,7 @@
 	import Nav from '$lib/elements/nav/nav.svelte';
 	import GifPicker from '$lib/elements/gif-picker.svelte';
 	import { generateArtisticImage } from '$lib/client/artistic-qr';
+	import { trackAnalytics } from '$lib/client/analytics';
 	import { artisticContrast, defaultArtisticStyle, type ArtisticStyle } from '$lib/artistic-style';
 	import { onDestroy, untrack } from 'svelte';
 	import { authStore } from '$lib/stores/authStore';
@@ -177,10 +178,12 @@
 	}
 	function downloadQR() {
 		if (!qrImage) return;
+		const fileFormat = generatedAnimated ? 'gif' : 'png';
 		const link = document.createElement('a');
 		link.href = qrImage;
-		link.download = `artistic-qr.${generatedAnimated ? 'gif' : 'png'}`;
+		link.download = `artistic-qr.${fileFormat}`;
 		link.click();
+		trackAnalytics('qr_download', { generator: 'artistic', file_format: fileFormat });
 	}
 </script>
 

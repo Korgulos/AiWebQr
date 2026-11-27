@@ -17,8 +17,17 @@ export async function resolveSocialAccount(
 	linkUserId?: number,
 	expectedVersion?: number
 ): Promise<User> {
+	return (await resolveSocialAccountWithStatus(identity, linkUserId, expectedVersion)).user;
+}
+
+export async function resolveSocialAccountWithStatus(
+	identity: SocialIdentity,
+	linkUserId?: number,
+	expectedVersion?: number
+): Promise<{ user: User; created: boolean }> {
 	const client = await db.getClient();
 	try {
+		let created = false;
 		await client.query('BEGIN');
 		await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
 			`${identity.provider}:${identity.subject}`
@@ -56,12 +65,13 @@ export async function resolveSocialAccount(
 				if (existing.rowCount) throw new SocialAccountError('account_exists');
 				// No usable password is assigned to a social-only account.
 				const password = await hash(randomBytes(48).toString('base64url'), 10);
-				const created = await client.query<User>(
+				const result = await client.query<User>(
 					`INSERT INTO users(name,email,password,subscription,email_verified_at)
 					 VALUES($1,$2,$3,false,CASE WHEN $4 THEN now() ELSE NULL END) RETURNING *`,
 					[identity.name.slice(0, 121), identity.email, password, identity.emailVerified]
 				);
-				user = created.rows[0];
+				user = result.rows[0];
+				created = true;
 			}
 			await client.query('INSERT INTO social_accounts(provider,subject,user_id) VALUES($1,$2,$3)', [
 				identity.provider,
@@ -71,7 +81,7 @@ export async function resolveSocialAccount(
 		}
 		await client.query('UPDATE users SET login=now() WHERE user_id=$1', [user.user_id]);
 		await client.query('COMMIT');
-		return user;
+		return { user, created };
 	} catch (error) {
 		await client.query('ROLLBACK');
 		if ((error as { code?: string }).code === '23505')

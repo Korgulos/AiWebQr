@@ -54,11 +54,22 @@ scan-event records. Hosting providers may separately process IP addresses and
 technical logs to deliver and protect the service. Campaign owners can see
 aggregated statistics for their campaigns.
 
+If Google Analytics is enabled and you allow analytics cookies, Google measures
+visits, QR downloads, account registrations and Pro checkouts. We send page
+categories, referring sites and selected campaign tags, QR download categories
+and formats, registration method, and purchase details such as the transaction
+reference, amount and currency. QR contents, destination URLs, email addresses
+and payment card details are excluded from these events.
+
 ## Cookies
 
 The service uses an HttpOnly sign-in cookie lasting up to seven days, temporary
 OAuth cookies lasting up to ten minutes, and a time-zone preference cookie lasting
 up to one year. These support sign-in, security and displaying local times.
+
+We remember your analytics preference for up to one year. When you allow
+analytics, Google Analytics uses cookies to distinguish browsers and sessions.
+You can change your choice in the Analytics cookies section of this page.
 
 ## Service providers and external content
 
