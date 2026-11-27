@@ -126,6 +126,7 @@
 			<a href="/pricing">Pricing</a>
 			<a href="/terms">Terms of service</a>
 			<a href="/privacy">Privacy policy</a>
+			<a href="/cookies">Cookie policy</a>
 			<a href="/refund">Refund policy</a>
 			<a href="mailto:korgulos.inc@gmail.com">Contact</a>
 		</nav>

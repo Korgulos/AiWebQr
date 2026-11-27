@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css';
+	import CookiePreferences from '$lib/elements/cookie-preferences.svelte';
 	import { qrTools } from '$lib/qr-tools';
 	import { page } from '$app/state';
 	import { authStore } from '$lib/stores/authStore';
@@ -14,7 +15,7 @@
 	let { children, data }: LayoutProps = $props();
 	let mounted = $state(false);
 	let analyticsPreference = $state<ReturnType<typeof readAnalyticsPreference>>();
-	const showAnalytics = $derived(
+	const showCookiePreferences = $derived(
 		mounted &&
 			data.analyticsId &&
 			page.route.id &&
@@ -37,10 +38,16 @@
 		'/pricing': 'Compare the Free and Pro QR Gen Me plans.',
 		'/terms': 'Read the QR Gen Me terms of service.',
 		'/refund': 'Learn how to request a refund for QR Gen Me Pro.',
+		'/cookies': 'See which cookies QR Gen Me uses and manage your analytics preferences.',
 		'/privacy':
 			'Read how QR Gen Me handles account information, QR campaigns and sign-in data, and how to contact us about your privacy.'
 	};
 	const socialPages: Record<string, { title: string; image: string; alt: string }> = {
+		'/cookies': {
+			title: 'Cookie Policy | QR Gen Me',
+			image: 'home',
+			alt: 'QR Gen Me — Custom QR codes with artistic designs.'
+		},
 		'/privacy': {
 			title: 'Privacy Policy | QR Gen Me',
 			image: 'home',
@@ -132,42 +139,10 @@
 </svelte:head>
 {@render children()}
 
-{#if showAnalytics && (!analyticsPreference || page.route.id === '/privacy')}
-	<section
-		id="analytics-preferences"
-		aria-labelledby="analytics-heading"
-		class={page.route.id === '/privacy'
-			? 'mx-auto max-w-3xl px-5 pb-12'
-			: 'fixed inset-x-3 bottom-3 z-50 mx-auto max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-lg'}
-	>
-		<h2 id="analytics-heading" class="font-semibold text-slate-950">Analytics cookies</h2>
-		<p class="mt-1 text-sm text-slate-700">
-			Allow Google Analytics to measure how you use QR Gen Me. You can change your choice in the
-			<a class="underline" href="/privacy#analytics-preferences">Privacy Policy</a>.
-		</p>
-		{#if page.route.id === '/privacy'}
-			<p class="mt-1 text-sm text-slate-700">
-				<a class="underline" href="https://policies.google.com/technologies/partner-sites">
-					How Google uses data from sites that use its services
-				</a>
-			</p>
-		{/if}
-		{#if analyticsPreference}
-			<p role="status" class="mt-1 text-sm text-slate-700">
-				Analytics cookies are {analyticsPreference === 'allow' ? 'on' : 'off'}.
-			</p>
-		{/if}
-		<div class="mt-3 flex flex-wrap gap-2">
-			<button
-				type="button"
-				class="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-900"
-				onclick={() => setAnalyticsPreference('allow')}>Allow analytics</button
-			>
-			<button
-				type="button"
-				class="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-900"
-				onclick={() => setAnalyticsPreference('deny')}>Decline analytics</button
-			>
-		</div>
-	</section>
+{#if showCookiePreferences && (!analyticsPreference || page.route.id === '/cookies')}
+	<CookiePreferences
+		inline={page.route.id === '/cookies'}
+		preference={analyticsPreference}
+		save={setAnalyticsPreference}
+	/>
 {/if}

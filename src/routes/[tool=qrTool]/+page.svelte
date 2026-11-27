@@ -89,4 +89,5 @@
 </main>
 <footer class="border-t border-slate-200 px-4 py-8 text-center text-sm text-slate-600">
 	QR Gen Me <a href="/privacy" class="ml-3 underline">Privacy policy</a>
+	<a href="/cookies" class="ml-3 underline">Cookie policy</a>
 </footer>

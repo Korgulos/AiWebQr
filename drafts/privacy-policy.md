@@ -69,7 +69,7 @@ up to one year. These support sign-in, security and displaying local times.
 
 We remember your analytics preference for up to one year. When you allow
 analytics, Google Analytics uses cookies to distinguish browsers and sessions.
-You can change your choice in the Analytics cookies section of this page.
+You can change your choice in the Cookie Policy.
 
 ## Service providers and external content
 

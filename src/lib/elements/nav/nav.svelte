@@ -248,6 +248,9 @@
 								<a href="/privacy" class="block rounded-lg px-3 py-3 hover:bg-indigo-50"
 									>Privacy policy</a
 								>
+								<a href="/cookies" class="block rounded-lg px-3 py-3 hover:bg-indigo-50"
+									>Cookie policy</a
+								>
 								<button
 									onclick={handleLogout}
 									class="w-full rounded-lg px-3 py-3 text-left text-red-600 hover:bg-red-50"

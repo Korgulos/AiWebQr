@@ -24,5 +24,9 @@
 				<p>{section.replaceAll('**', '')}</p>
 			{/if}
 		{/each}
+		<p id="analytics-preferences">
+			Read our <a href="/cookies" class="underline">Cookie Policy</a> or
+			<a href="/cookies#cookie-preferences" class="underline">change your cookie preferences</a>.
+		</p>
 	</article>
 </main>
