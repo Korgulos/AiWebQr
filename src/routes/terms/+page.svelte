@@ -9,7 +9,7 @@
 	<p>Keep your sign-in credentials secure. You are responsible for the links, files and other content you put in your QR codes and campaigns. Only upload content you are entitled to use. Do not use the service for phishing, malware, fraud, impersonation or unlawful content.</p>
 
 	<h2 class="pt-3 text-xl font-semibold text-slate-950">Subscriptions</h2>
-	<p>QR Gen Me Pro renews monthly until canceled. The checkout shows the price, currency and applicable taxes before you pay. Paddle processes purchases under its <a href="https://www.paddle.com/legal/buyer-terms" class="underline">Buyer Terms</a>.</p>
+	<p>QR Gen Me Pro renews monthly or annually, depending on the selected plan, until canceled. The checkout shows the price, currency and applicable taxes before you pay. Paddle processes purchases under its <a href="https://www.paddle.com/legal/buyer-terms" class="underline">Buyer Terms</a>.</p>
 	<p>You can cancel through Manage billing in account settings or through the Paddle portal linked in your purchase email. Cancellation takes effect at the end of the current billing period. See our <a href="/refund" class="underline">refund policy</a> for refund requests.</p>
 
 	<h2 class="pt-3 text-xl font-semibold text-slate-950">Privacy and contact</h2>

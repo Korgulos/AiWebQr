@@ -22,7 +22,8 @@
 				<li>Send scans directly to your destination.</li>
 				<li>Use custom QR domains and advanced analytics.</li>
 			</ul>
-			<p class="mt-5 text-sm text-slate-600">Renews monthly until canceled. Applicable taxes are shown at checkout.</p>
+			<p class="mt-2 text-2xl font-bold">$50.00 <span class="text-sm font-normal text-slate-600">USD / year</span></p>
+			<p class="mt-5 text-sm text-slate-600">Renews at the selected interval until canceled. Applicable taxes are shown at checkout.</p>
 			<a href="/settings" class="mt-4 inline-block font-semibold text-indigo-600">View account plans</a>
 		</section>
 	</div>

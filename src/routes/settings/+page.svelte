@@ -145,12 +145,16 @@
 	let savedBillingEmail = $state('');
 	let editingBillingEmail = $state(false);
 	let emailSaved = $state(false);
+	let billingInterval = $state<'month' | 'year'>('month');
 	let billingMode = $state<'checkout' | 'portal'>('portal');
 	let billingRequest: AbortController | undefined;
 	let hasSubscription = $derived(Boolean(data.billingSubscriptionStatus && data.billingSubscriptionStatus !== 'canceled'));
 
 	function showBilling(section: 'checkout' | 'portal') {
 		billingMode = section;
+		billingInterval = data.billingAnnualEnabled && page.url.searchParams.get('plan') === 'annual'
+			? 'year'
+			: 'month';
 		billingError = '';
 		billingDialog.showModal();
 		billingEmail = savedBillingEmail || data.billingEmail;
@@ -194,7 +198,7 @@
 				emailSaved = true;
 			}
 			if (section === 'email') return;
-			const response = await fetch(`/api/billing/${section}`, {
+			const response = await fetch(`/api/billing/${section}${section === 'checkout' ? `?interval=${billingInterval}` : ''}`, {
 				method: 'POST',
 				signal: request.signal
 			});
@@ -325,6 +329,13 @@
 					event.preventDefault();
 					void openBilling(billingMode === 'checkout' ? 'checkout' : 'email');
 				}}>
+					{#if billingMode === 'checkout' && data.billingAnnualEnabled}
+						<fieldset class="flex flex-wrap gap-4 rounded-xl border border-slate-200 p-4" disabled={billingBusy}>
+							<legend class="px-1 text-sm font-semibold">Billing interval</legend>
+							<label><input type="radio" name="billing-interval" value="month" bind:group={billingInterval} /> $5.99 USD / month</label>
+							<label><input type="radio" name="billing-interval" value="year" bind:group={billingInterval} /> $50.00 USD / year</label>
+						</fieldset>
+					{/if}
 					<div class="rounded-xl border border-slate-200 p-4">
 						{#if editingBillingEmail}
 							<label for="billing-email" class="block text-sm font-semibold">Billing email</label>

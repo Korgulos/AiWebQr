@@ -8,6 +8,11 @@ export const POST: RequestHandler = async ({ locals, url }) => {
 	const config = paddleConfig();
 	if (!config || url.origin !== config.checkout.origin)
 		return json({ error: 'Billing is unavailable.' }, { status: 503 });
+	const interval = url.searchParams.get('interval') ?? 'month';
+	if (interval !== 'month' && interval !== 'year')
+		return json({ error: 'Invalid billing interval.' }, { status: 400 });
+	const priceId = interval === 'year' ? config.annualPriceId : config.priceId;
+	if (!priceId) return json({ error: 'Annual billing is unavailable.' }, { status: 503 });
 	const userId = locals.user.user_id;
 
 	const client = await db.getClient();
@@ -37,15 +42,17 @@ export const POST: RequestHandler = async ({ locals, url }) => {
 		if (previous && previous.subscription_status === null) {
 			const previousId = previous.transaction_id;
 			if (!validPaddleId(previousId, 'txn')) throw new Error('Invalid stored Paddle transaction');
-			const transaction = await paddleApi<{ status: string; items?: { price: { id: string } }[] }>(
+			const transaction = await paddleApi<{ status: string; items: { price: { id: string }; quantity: number }[] }>(
 				config,
 				`/transactions/${previousId}`
 			);
 			if (['draft', 'ready'].includes(transaction.status)) {
-				if (config.previousPriceId && transaction.items?.some(({ price }) => price.id === config.previousPriceId)) {
-					await paddleApi(config, `/transactions/${previousId}`, {
+				const [item] = transaction.items;
+				if (transaction.items.length !== 1 || item?.price.id !== priceId || item.quantity !== 1) {
+					const canceled = await paddleApi<{ status: string }>(config, `/transactions/${previousId}`, {
 						status: 'canceled'
 					}, 'PATCH');
+					if (canceled.status !== 'canceled') throw new Error('Previous checkout still open');
 					await client.query(
 						'UPDATE paddle_checkouts SET canceled_at = now() WHERE transaction_id = $1',
 						[previousId]
@@ -76,7 +83,7 @@ export const POST: RequestHandler = async ({ locals, url }) => {
 				config,
 				'/transactions',
 				{
-					items: [{ price_id: config.priceId, quantity: 1 }],
+					items: [{ price_id: priceId, quantity: 1 }],
 					collection_mode: 'automatic'
 				}
 			);

@@ -84,7 +84,7 @@ try {
 				assert.deepEqual(JSON.parse(options.body), { status: 'canceled' });
 				transactionStatus = 'canceled';
 			}
-			return respond({ status: transactionStatus });
+			return respond({ status: transactionStatus, items: [{ price: { id: priceId }, quantity: 1 }] });
 		}
 		if (endpoint.pathname === `/subscriptions/${subscriptionId}`) {
 			return respond({
@@ -125,12 +125,13 @@ try {
 		status: 404
 	});
 
-	const signed = (event, timestamp = Math.floor(Date.now() / 1000), valid = true) => {
+	const signed = (event, timestamp = Math.floor(Date.now() / 1000), valid = true, source = "192.0.2.10") => {
 		const body = JSON.stringify(event);
 		const digest = valid
 			? createHmac('sha256', secret).update(`${timestamp}:${body}`).digest('hex')
 			: '0'.repeat(64);
 		return webhook.POST({
+			getClientAddress: () => source,
 			request: new Request(origin + '/api/billing/webhook', {
 				method: 'POST',
 				body,
@@ -189,6 +190,25 @@ try {
 	providerUpdatedAt = activeTime;
 	assert.equal((await signed(completed)).status, 200);
 	assert.equal(await isPro(), false, 'older provider snapshots cannot restore Pro');
+	const { env: billingEnv } = await app.ssrLoadModule('$env/dynamic/private');
+	billingEnv.PADDLE_ENV = 'production';
+	billingEnv.PADDLE_CLIENT_TOKEN = 'live_mock';
+	let lookupCount = 0;
+	globalThis.fetch = async (url) => {
+		assert.equal(url, 'https://api.paddle.com/ips');
+		lookupCount++;
+		if (lookupCount === 1) return new Response(null, { status: 503 });
+		return Response.json({ data: { ipv4_cidrs: ['192.0.2.10/32'] } });
+	};
+	const ignored = { event_type: 'customer.updated', data: { id: customerId } };
+	assert.equal((await signed(ignored, undefined, false)).status, 401);
+	assert.equal(lookupCount, 0);
+	assert.equal((await signed(ignored)).status, 503);
+	assert.equal((await signed(ignored, undefined, true, '192.0.2.11')).status, 403);
+	assert.equal((await signed(ignored)).status, 200);
+	assert.equal(lookupCount, 2);
+	console.log('PASS Live webhook IP allowlist, refresh recovery and signature ordering');
+
 	console.log(
 		'PASS Paddle billing: checkout reuse, ownership, signed updates, portal and cancellation'
 	);

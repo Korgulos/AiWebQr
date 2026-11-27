@@ -1,3 +1,5 @@
+import { isIPv4 } from 'node:net';
+import { env } from '$env/dynamic/private';
 import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import {
@@ -10,7 +12,33 @@ import type { RequestHandler } from './$types';
 
 const acknowledged = () => new Response(null, { status: 200 });
 
-export const POST: RequestHandler = async ({ request }) => {
+let liveSources: { addresses: Set<string>; expiresAt: number } | undefined;
+let refreshingSources: Promise<Set<string>> | undefined;
+
+async function fetchLiveSources() {
+	const response = await fetch('https://api.paddle.com/ips', {
+		redirect: 'error',
+		signal: AbortSignal.timeout(3000)
+	});
+	if (!response.ok) throw new Error('Paddle IP list unavailable');
+	const cidrs: unknown = (await response.json())?.data?.ipv4_cidrs;
+	if (
+		!Array.isArray(cidrs) ||
+		!cidrs.length ||
+		!cidrs.every((value) => typeof value === 'string' && value.endsWith('/32') && isIPv4(value.slice(0, -3)))
+	) throw new Error('Unexpected Paddle IP list');
+	const addresses = new Set<string>(cidrs.map((value) => value.slice(0, -3)));
+	liveSources = { addresses, expiresAt: Date.now() + 5 * 60_000 };
+	return addresses;
+}
+
+async function paddleLiveSources() {
+	if (liveSources && liveSources.expiresAt > Date.now()) return liveSources.addresses;
+	refreshingSources ??= fetchLiveSources().finally(() => { refreshingSources = undefined; });
+	return refreshingSources;
+}
+
+export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	const config = paddleConfig();
 	if (!config) return json({ error: 'Billing is unavailable.' }, { status: 503 });
 	const signature = request.headers.get('paddle-signature');
@@ -21,6 +49,19 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (!verifyPaddleSignature(raw, signature, config.webhookSecret)) {
 		return json({ error: 'Invalid signature.' }, { status: 401 });
 	}
+	if (!config.sandbox) {
+		try {
+			// Vercel overwrites X-Forwarded-For with its observed client address.
+			const source = env.VERCEL === '1'
+				? request.headers.get('x-forwarded-for')
+				: getClientAddress();
+			if (!source || !isIPv4(source) || !(await paddleLiveSources()).has(source))
+				return json({ error: 'Webhook source is not allowed.' }, { status: 403 });
+		} catch {
+			return json({ error: 'Could not verify webhook source.' }, { status: 503 });
+		}
+	}
+
 	let notice;
 	try {
 		notice = JSON.parse(raw.toString('utf8'));

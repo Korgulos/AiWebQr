@@ -29,6 +29,9 @@ export function paddleConfig() {
 			checkout,
 			apiKey: env.PADDLE_API_KEY,
 			priceId: env.PADDLE_PRO_PRICE_ID!,
+			annualPriceId: validPaddleId(env.PADDLE_PRO_ANNUAL_PRICE_ID, 'pri')
+				? env.PADDLE_PRO_ANNUAL_PRICE_ID
+				: undefined,
 			previousPriceId: sandbox && validPaddleId(env.PADDLE_SANDBOX_PREVIOUS_PRICE_ID, 'pri')
 				? env.PADDLE_SANDBOX_PREVIOUS_PRICE_ID
 				: undefined,
@@ -122,7 +125,7 @@ export async function syncPaddleSubscription(
 		!['active', 'trialing', 'past_due', 'paused', 'canceled'].includes(subscription.status)
 	)
 		throw new Error('Invalid Paddle subscription data');
-	const eligible = subscription.items.some(({ price }) => price.id === config.priceId || price.id === config.previousPriceId);
+	const eligible = subscription.items.some(({ price }) => price.id === config.priceId || price.id === config.annualPriceId || price.id === config.previousPriceId);
 
 	const client = await db.getClient();
 	try {

@@ -21,7 +21,8 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
 	const domainEnabled = domainSetupEnabled();
 	const domain =
 		user.subscription && domainEnabled ? await ownedDomain(locals.user!.user_id) : null;
-	const billingEnabled = paddleConfig()?.checkout.origin === url.origin;
+	const paddle = paddleConfig();
+	const billingEnabled = paddle?.checkout.origin === url.origin;
 	const [billing, billingEmail] = billingEnabled
 		? await Promise.all([
 				paddleSubscription(locals.user!.user_id),
@@ -33,6 +34,7 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
 		: [null, []];
 	return {
 		billingEnabled,
+		billingAnnualEnabled: billingEnabled && Boolean(paddle?.annualPriceId),
 		billingHasCustomer: Boolean(billing?.customer_id),
 		billingSubscriptionStatus: billing?.status ?? null,
 		billingEmail: billingEmail[0]?.billing_email ?? user.email.trim(),
