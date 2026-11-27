@@ -9,6 +9,7 @@ const server = await createServer({
 	cacheDir: '/tmp/qr-development-analytics-cache'
 });
 let userId;
+let quotaUserId;
 try {
 	const { db } = await server.ssrLoadModule('/src/lib/server/db.ts');
 	db.query = async (sql, params) => (await pool.query(sql, params)).rows;
@@ -16,7 +17,7 @@ try {
 	const redirect = await server.ssrLoadModule('/src/routes/api/campaigns/redirect/+server.ts');
 	const analytics = await server.ssrLoadModule('/src/routes/api/campaigns/analytics/+server.ts');
 	const user = await pool.query(
-		'INSERT INTO users(name,email,password) VALUES($1,$2,$3) RETURNING user_id',
+		'INSERT INTO users(name,email,password,subscription) VALUES($1,$2,$3,true) RETURNING user_id',
 		['Analytics test', `test-${randomUUID()}@example.invalid`, 'disabled-test-account']
 	);
 	userId = user.rows[0].user_id;
@@ -31,23 +32,26 @@ try {
 	const id = campaign.rows[0].campaign_id;
 	const publicId = campaign.rows[0].public_id;
 	const home = await server.ssrLoadModule('/src/routes/+page.server.ts');
-	assert.deepEqual(
-		await home.load({
-			parent: async () => ({ user: null }),
-			setHeaders: () => {},
-			cookies: { get: () => 'Europe/Belgrade' }
-		}),
-		{ dashboard: null }
-	);
-	const homeEvent = (owner) => ({
-		parent: async () => ({ user: {} }),
-		locals: { user: { user_id: owner } },
+	const homeEvent = (owner, query = '', subscription = false) => ({
+		parent: async () => ({ user: owner === null ? null : { subscription } }),
+		locals: { user: owner === null ? null : { user_id: owner } },
+		url: new URL(`http://localhost/${query}`),
 		setHeaders: () => {},
 		cookies: { get: () => 'Europe/Belgrade' }
 	});
+	assert.deepEqual(await home.load(homeEvent(null)), {
+		view: 'library',
+		library: null,
+		analytics: null
+	});
 	const empty = await home.load(homeEvent(userId + 1));
-	assert.equal(empty.dashboard.summary.campaigns, 0);
-	assert.equal(empty.dashboard.campaigns.length, 0);
+	assert.deepEqual(empty.library, []);
+	const library = await home.load(homeEvent(userId));
+	assert.deepEqual(
+		library.library.map((item) => item.id),
+		[publicId]
+	);
+	assert.deepEqual((await home.load(homeEvent(userId, '?view=archive'))).library, []);
 
 	const event = (method = 'GET', owner = userId) => ({
 		url: new URL(
@@ -81,16 +85,38 @@ try {
 	assert.equal(result.summary.total, 2);
 	assert.equal(result.summary.daily_visitor_sum, 1);
 	assert.equal(result.summary.rapid_repeats, 1);
-	const dashboard = await home.load(homeEvent(userId));
-	assert.equal(dashboard.dashboard.summary.campaigns, 1);
-	assert.equal(dashboard.dashboard.summary.total, 2);
-	assert.equal(dashboard.dashboard.campaigns[0].campaign_id, publicId);
-	assert.equal(dashboard.dashboard.daily.length, 14);
+	assert.equal((await home.load(homeEvent(userId))).library[0].openings, 2);
+	const statistics = await home.load(
+		homeEvent(userId, `?view=statistics&days=7&campaign=${publicId}`)
+	);
+	assert.equal(statistics.analytics.campaign, publicId);
+	assert.equal(statistics.analytics.daily.length, 7);
 	assert.equal(
-		dashboard.dashboard.daily.reduce((sum, row) => sum + row.total, 0),
+		statistics.analytics.daily.reduce((sum, row) => sum + row.total, 0),
 		2
 	);
-	console.log('PASS dashboard: anonymous, empty state, owner isolation, totals and 14-day series');
+	assert.equal(
+		statistics.analytics.daily.reduce((sum, row) => sum + row.visitors, 0),
+		1
+	);
+	const otherStatistics = await home.load(
+		homeEvent(userId + 1, `?view=statistics&campaign=${publicId}`)
+	);
+	assert.equal(otherStatistics.analytics.campaign, '');
+	assert.equal(otherStatistics.analytics.daily.length, 30);
+	assert.equal(
+		otherStatistics.analytics.daily.reduce((sum, row) => sum + row.total, 0),
+		0
+	);
+	await pool.query("UPDATE campaigns SET status = 'archived' WHERE campaign_id = $1", [id]);
+	assert.deepEqual((await home.load(homeEvent(userId))).library, []);
+	const archive = await home.load(homeEvent(userId, '?view=archive'));
+	assert.deepEqual(
+		archive.library.map((item) => item.id),
+		[publicId]
+	);
+	await pool.query("UPDATE campaigns SET status = 'active' WHERE campaign_id = $1", [id]);
+	console.log('PASS workspace: library, archive, filters, visitor estimates and owner isolation');
 	// The same UTC-day fingerprint can appear on both sides of local midnight.
 	await pool.query(
 		`UPDATE scan_events
@@ -195,6 +221,54 @@ try {
 	};
 	assert.equal((await redirect.GET(event())).status, 302);
 	db.getClient = original;
+	await pool.query(
+		"UPDATE scan_events SET occurred_at = now() - interval '120 days' WHERE id = $1",
+		[rows.rows[0].id]
+	);
+	const exportAnalytics = await server.ssrLoadModule(
+		'/src/routes/api/campaigns/analytics/export/+server.ts'
+	);
+	const reportQuery = `days=365&campaign=${publicId}`;
+	const exportEvent = (owner, query = reportQuery) => ({
+		...homeEvent(owner),
+		url: new URL(`http://localhost/api/campaigns/analytics/export?${query}`)
+	});
+	const year = (await home.load(homeEvent(userId, `?view=statistics&${reportQuery}`, true)))
+		.analytics;
+	const free = (await home.load(homeEvent(userId, `?view=statistics&${reportQuery}`))).analytics;
+	assert.equal(year.daily.length, 365);
+	assert.equal(free.daily.length, 30);
+	assert.deepEqual(free.devices, []);
+	assert.equal(
+		year.daily.slice(0, -30).reduce((sum, day) => sum + day.total, 0),
+		1
+	);
+	assert.ok(year.devices.some(({ device }) => device === 'mobile'));
+	assert.equal((await exportAnalytics.GET(exportEvent(null))).status, 401);
+	assert.equal(
+		(await exportAnalytics.GET(exportEvent(userId, `campaign=${randomUUID()}`))).status,
+		404
+	);
+	const csv = await exportAnalytics.GET(exportEvent(userId));
+	assert.equal(csv.status, 200);
+	assert.match(csv.headers.get('content-disposition'), /attachment/);
+	const csvLines = (await csv.text()).trim().split('\r\n');
+	assert.equal(csvLines.length, 366);
+	assert.equal(
+		csvLines[1],
+		[year.daily[0].day, year.daily[0].total, year.daily[0].visitors, year.daily[0].bots].join(',')
+	);
+
+	await pool.query('UPDATE users SET subscription = false WHERE user_id = $1', [userId]);
+	assert.equal((await exportAnalytics.GET(exportEvent(userId))).status, 403);
+	console.log('PASS Pro analytics: 365 days, device breakdown, CSV and plan checks');
+	const interstitial = await redirect.GET(event());
+	assert.equal(interstitial.status, 200);
+	assert.match(interstitial.headers.get('content-type'), /^text\/html/);
+	assert.equal(interstitial.headers.get('location'), null);
+	assert.match(await interstitial.text(), /href="https:\/\/example\.com\/updated"/);
+	assert.equal(await (await redirect.GET(event('HEAD'))).text(), '');
+	console.log('PASS Free Continue page and Pro direct redirect preserve the same QR link');
 	await pool.query('UPDATE backlinks SET is_active=false WHERE backlink_id=$1', [
 		link.rows[0].backlink_id
 	]);
@@ -202,8 +276,61 @@ try {
 	console.log(
 		'PASS real development DB: redirects, two persisted scans, rapid repeats, HEAD exclusion, owner isolation, outage fallback, inactive link'
 	);
+	quotaUserId = (
+		await pool.query(
+			'INSERT INTO users(name,email,password,subscription) VALUES($1,$2,$3,false) RETURNING user_id',
+			['Campaign limit test', `limit-${randomUUID()}@example.invalid`, 'disabled-test-account']
+		)
+	).rows[0].user_id;
+	const field = await server.ssrLoadModule('/src/routes/api/campaigns/field/+server.ts');
+	const writeCampaign = (method, status, campaignId) => {
+		const url = new URL('http://localhost/api/campaigns');
+		if (campaignId) url.searchParams.set('id', campaignId);
+		return creation[method]({
+			locals: { user: { user_id: quotaUserId } },
+			url,
+			request: new Request(url, {
+				method,
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ ...patch, status })
+			})
+		});
+	};
+	const setCampaignStatus = (id, value) =>
+		field.PATCH({
+			locals: { user: { user_id: quotaUserId } },
+			request: new Request('http://localhost/api/campaigns/field', {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ id, field: 'status', value })
+			})
+		});
+	const attempts = await Promise.all(
+		Array.from({ length: 4 }, () => writeCampaign('POST', 'active'))
+	);
+	assert.deepEqual(attempts.map((result) => result.status).sort(), [200, 200, 200, 409]);
+	const activeCampaign = (await attempts.find((result) => result.ok).json()).campaign;
+	const pausedCampaign = await writeCampaign('POST', 'paused');
+	assert.equal(pausedCampaign.status, 200);
+	const pausedId = (await pausedCampaign.json()).campaign.campaign_id;
+	assert.equal((await writeCampaign('PATCH', 'active', activeCampaign.campaign_id)).status, 200);
+	assert.equal((await writeCampaign('PATCH', 'active', pausedId)).status, 409);
+	assert.equal((await setCampaignStatus(pausedId, 'active')).status, 409);
+	assert.equal((await setCampaignStatus(activeCampaign.campaign_id, 'paused')).status, 200);
+	assert.equal((await setCampaignStatus(pausedId, 'active')).status, 200);
+	assert.equal((await writeCampaign('POST', 'active', undefined)).status, 409);
+	await pool.query('UPDATE users SET subscription = true WHERE user_id = $1', [quotaUserId]);
+	assert.equal((await setCampaignStatus(activeCampaign.campaign_id, 'active')).status, 200);
+	await pool.query('UPDATE users SET subscription = false WHERE user_id = $1', [quotaUserId]);
+	assert.equal((await writeCampaign('PATCH', 'active', activeCampaign.campaign_id)).status, 200);
+	assert.equal((await writeCampaign('POST', 'active', undefined)).status, 409);
+	console.log(
+		'PASS campaign limits: concurrent creation, both activation paths, upgrade and downgrade'
+	);
 } finally {
-	if (userId) await pool.query('DELETE FROM users WHERE user_id=$1', [userId]);
+	await pool.query('DELETE FROM users WHERE user_id = ANY($1::int[])', [
+		[userId, quotaUserId].filter(Boolean)
+	]);
 	await pool.end();
 	await server.close();
 	console.log('Temporary integration fixtures removed');

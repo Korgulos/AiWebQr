@@ -7,6 +7,11 @@ import type { Campaign } from '$lib/server/db';
 import { validPublicId, publicCampaign } from '$lib/server/public-ids';
 import { nanoid } from 'nanoid';
 import { prepareCampaign } from '$lib/campaign-purposes';
+import {
+	campaignLimitMessage,
+	campaignLimitReached,
+	lockCampaignLimit
+} from '$lib/server/campaign-limits';
 
 interface CampaignWithMeta extends Campaign {
 	author_name: string;
@@ -143,11 +148,12 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
 		// Start a transaction
 		const client = await db.getClient();
 		try {
-			await client.query('BEGIN');
-			let existing: { backlink_id: number; slug: string } | undefined;
+			await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+			const limit = status === 'active' ? await lockCampaignLimit(client, user.user_id) : null;
+			let existing: { backlink_id: number; slug: string; status: string | null } | undefined;
 			if (editing) {
 				const owned = await client.query(
-					'SELECT c.campaign_id,c.backlink_id,b.slug FROM campaigns c JOIN backlinks b ON b.backlink_id=c.backlink_id AND b.user_id=c.user_id WHERE c.public_id=$1 AND c.user_id=$2 FOR UPDATE OF c,b',
+					'SELECT c.campaign_id,c.backlink_id,c.status,b.slug FROM campaigns c JOIN backlinks b ON b.backlink_id=c.backlink_id AND b.user_id=c.user_id WHERE c.public_id=$1 AND c.user_id=$2 FOR UPDATE OF c,b',
 					[editToken, user.user_id]
 				);
 				if (!owned.rows.length) {
@@ -157,6 +163,15 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
 				existing = owned.rows[0];
 				editId = owned.rows[0].campaign_id;
 				slug = existing!.slug;
+			}
+
+			if (
+				limit !== null &&
+				existing?.status !== 'active' &&
+				(await campaignLimitReached(client, user.user_id, limit))
+			) {
+				await client.query('ROLLBACK');
+				return json({ error: campaignLimitMessage(limit) }, { status: 409 });
 			}
 
 			if (assetIds.length) {

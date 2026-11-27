@@ -10,7 +10,10 @@
 		...Object.fromEntries(qrTools.map((tool) => [`/${tool.slug}`, tool.description])),
 		'/': 'Free QR code generator with custom colors, logos and shapes. Create QR codes online and download PNG or SVG files without signing up.',
 		'/arte-qr-gen':
-			'Free artistic and animated QR code generator. Create a QR code with a GIF background or photo, then download GIF or PNG without signing up.',
+			'Create artistic QR codes with images and animated GIF backgrounds. Customize your design and test that your QR code scans before sharing.',
+		'/pricing': 'Compare the Free and Pro QR Gen Me plans.',
+		'/terms': 'Read the QR Gen Me terms of service.',
+		'/refund': 'Learn how to request a refund for QR Gen Me Pro.',
 		'/privacy':
 			'Read how QR Gen Me handles account information, QR campaigns and sign-in data, and how to contact us about your privacy.'
 	};

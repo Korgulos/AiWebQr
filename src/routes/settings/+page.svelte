@@ -1,9 +1,10 @@
 <script lang="ts">
+	import PaddleCheckout from '$lib/elements/paddle-checkout.svelte';
+	import AccountQRDomain from '$lib/elements/account-qr-domain.svelte';
 	import LocalDate from '$lib/elements/local-date.svelte';
 	import SocialSignIn from '$lib/elements/social-sign-in.svelte';
 	import { socialAuthMessage } from '$lib/social-auth';
 	import { page } from '$app/state';
-	import Nav from '$lib/elements/nav/nav.svelte';
 	import { invalidateAll, goto } from '$app/navigation';
 	import { authStore } from '$lib/stores/authStore';
 	import type { PageData } from './$types';
@@ -38,6 +39,7 @@
 		});
 		const result = await response.json();
 		if (!response.ok) throw new Error(result.error || 'Request failed');
+		return result;
 	}
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
@@ -135,6 +137,90 @@
 			busy = false;
 		}
 	}
+	let billingBusy = $state(false);
+	let billingError = $state('');
+	let billingDialog: HTMLDialogElement;
+	let checkout = $state<{ clientToken: string; sandbox: boolean; transactionId: string; email?: string; paymentUpdate?: boolean }>();
+	let billingEmail = $state('');
+	let savedBillingEmail = $state('');
+	let editingBillingEmail = $state(false);
+	let emailSaved = $state(false);
+	let billingMode = $state<'checkout' | 'portal'>('portal');
+	let billingRequest: AbortController | undefined;
+	let hasSubscription = $derived(Boolean(data.billingSubscriptionStatus && data.billingSubscriptionStatus !== 'canceled'));
+
+	function showBilling(section: 'checkout' | 'portal') {
+		billingMode = section;
+		billingError = '';
+		billingDialog.showModal();
+		billingEmail = savedBillingEmail || data.billingEmail;
+		editingBillingEmail = false;
+		emailSaved = false;
+	}
+
+	function resetBilling() {
+		billingRequest?.abort();
+		billingRequest = undefined;
+		checkout = undefined;
+		billingBusy = false;
+		billingError = '';
+	}
+
+	function billingCompleted() {
+		billingDialog.close();
+		if (checkout?.paymentUpdate) void invalidateAll();
+		else void goto('/settings?billing=complete', { invalidateAll: true });
+	}
+
+	async function openBilling(section: 'checkout' | 'payment-method' | 'email') {
+		if (billingBusy) return;
+		const request = new AbortController();
+		billingRequest = request;
+		billingBusy = true;
+		billingError = '';
+		try {
+			if (section === 'email' || billingEmail !== (savedBillingEmail || data.billingEmail)) {
+				const response = await fetch('/api/billing/email', {
+					method: 'PUT',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ email: billingEmail.trim() === data.user.email.trim() ? null : billingEmail }),
+					signal: request.signal
+				});
+				const result = await response.json();
+				if (request.signal.aborted) return;
+				if (!response.ok) throw new Error(result.error || 'Could not save billing email.');
+				billingEmail = savedBillingEmail = result.email;
+				editingBillingEmail = false;
+				emailSaved = true;
+			}
+			if (section === 'email') return;
+			const response = await fetch(`/api/billing/${section}`, {
+				method: 'POST',
+				signal: request.signal
+			});
+			const result = await response.json();
+			if (request.signal.aborted) return;
+			if (result.code === 'subscription_exists') {
+				billingMode = 'portal';
+				await invalidateAll();
+				return;
+			}
+			if (!response.ok) throw new Error(result.error || 'Could not open billing.');
+			checkout = {
+				clientToken: result.clientToken,
+				sandbox: result.sandbox,
+				transactionId: result.transactionId,
+				email: section === 'checkout' ? billingEmail : undefined,
+				paymentUpdate: section === 'payment-method'
+			};
+		} catch (cause) {
+			if (!request.signal.aborted)
+				billingError = cause instanceof Error ? cause.message : 'Could not open billing.';
+		} finally {
+			if (billingRequest === request) billingBusy = false;
+		}
+	}
+
 	async function deleteAccount(event: SubmitEvent) {
 		event.preventDefault();
 		busy = true;
@@ -156,10 +242,127 @@
 </script>
 
 <svelte:head><title>Account settings | QR Gen Me</title></svelte:head>
-<Nav />
 <main class="mx-auto max-w-3xl space-y-6 px-4 py-10">
-	<a href="/" class="text-sm font-semibold text-indigo-600">← Back to dashboard</a>
+	<a href="/" class="text-sm font-semibold text-indigo-600">My QR codes</a>
 	<h1 class="text-3xl font-bold">Account settings</h1>
+	<section class="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+		<h2 class="text-xl font-semibold">Account plan</h2>
+		<p class="mt-2 font-semibold">{data.user.subscription ? 'Pro' : 'Free'}</p>
+		<p class="mt-2 text-sm text-slate-600">
+			{data.activeCampaigns} of {data.campaignLimit} active campaigns
+		</p>
+		{#if data.activeCampaigns >= data.campaignLimit}
+			<p class="mt-2 text-sm text-slate-600">
+				Pause or archive a campaign to free up a spot for a new active campaign.
+			</p>
+		{/if}
+		<p class="mt-2 text-sm text-slate-600">
+			{data.user.subscription
+				? 'Dynamic QR links open their destination directly.'
+				: 'Dynamic QR links show a QR Gen Me page with a Continue button.'}
+		</p>
+		{#if data.billingEnabled}
+			{#if page.url.searchParams.get('billing') === 'complete' && !data.user.subscription}
+				<p role="status" class="mt-3 text-sm text-slate-600">
+					Paddle is confirming your subscription. Refresh Account settings to see your updated plan.
+				</p>
+			{/if}
+			<div class="mt-4 flex flex-wrap gap-3">
+				{#if !data.user.subscription && !hasSubscription}
+					<button
+						type="button"
+						disabled={billingBusy}
+						onclick={() => showBilling('checkout')}
+						class="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+						>Upgrade to Pro</button
+					>
+				{/if}
+				{#if data.billingHasCustomer}
+					<button
+						type="button"
+						disabled={billingBusy}
+						onclick={() => showBilling('portal')}
+						class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700"
+						>Manage billing</button
+					>
+				{/if}
+			</div>
+		{/if}
+	</section>
+	<dialog
+		bind:this={billingDialog}
+		onclose={resetBilling}
+		aria-labelledby="billing-title"
+		class="max-h-[90dvh] w-full max-w-4xl sm:w-[calc(100%-2rem)] rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/60"
+	>
+		<header class="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
+			<h2 id="billing-title" class="text-xl font-semibold">
+				{billingMode === 'checkout' ? 'Upgrade to QR Gen Me Pro' : 'Manage subscription'}
+			</h2>
+			<button type="button" aria-label="Close billing" class="rounded-lg px-3 py-1 text-lg text-slate-600 hover:bg-slate-100" onclick={() => billingDialog.close()}>×</button>
+		</header>
+		{#if checkout}
+			<div class="mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3">
+				<div class="min-w-0">
+					<p class="text-sm font-semibold">Billing email</p>
+					<p class="break-all text-sm text-slate-600">{billingEmail}</p>
+				</div>
+				<button type="button" class="text-sm font-semibold text-indigo-600" onclick={() => {
+					checkout = undefined;
+					editingBillingEmail = true;
+					emailSaved = false;
+				}}>Use a different email</button>
+			</div>
+			<div class="bg-slate-50 py-4 sm:px-4">
+				<PaddleCheckout {...checkout} oncomplete={billingCompleted} />
+			</div>
+		{:else}
+			<div class="space-y-4 p-5">
+				{#if billingMode === 'portal' && hasSubscription}
+					<p class="text-sm font-semibold capitalize">QR Gen Me Pro · {data.billingSubscriptionStatus?.replaceAll('_', ' ')}</p>
+				{/if}
+				<form class="space-y-3" onsubmit={(event) => {
+					event.preventDefault();
+					void openBilling(billingMode === 'checkout' ? 'checkout' : 'email');
+				}}>
+					<div class="rounded-xl border border-slate-200 p-4">
+						{#if editingBillingEmail}
+							<label for="billing-email" class="block text-sm font-semibold">Billing email</label>
+							<input id="billing-email" type="email" required maxlength="254" autocomplete="email" bind:value={billingEmail} disabled={billingBusy} class="mt-2 w-full" />
+							<p class="mt-2 text-sm text-slate-600">This address is saved for future checkouts. To update the email for an existing Paddle subscription, use the Paddle portal.</p>
+						{:else}
+							<p class="text-sm font-semibold">Billing email</p>
+							<p class="mt-1 break-all text-sm text-slate-600">{billingEmail}</p>
+							<button type="button" disabled={billingBusy} onclick={() => { editingBillingEmail = true; emailSaved = false; }} class="mt-2 text-sm font-semibold text-indigo-600">Use a different email</button>
+						{/if}
+					</div>
+					{#if emailSaved}<p role="status" class="text-sm text-slate-600">Billing email saved.</p>{/if}
+					{#if billingMode === 'checkout' || editingBillingEmail}
+						<button type="submit" disabled={billingBusy} class="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
+							{billingBusy ? 'Please wait…' : billingMode === 'checkout' ? 'Continue to payment' : 'Save billing email'}
+						</button>
+					{/if}
+				</form>
+				{#if billingMode === 'portal' && !editingBillingEmail}
+					<div class="flex flex-wrap gap-3">
+						{#if ['active', 'past_due'].includes(data.billingSubscriptionStatus ?? '')}
+							<button type="button" disabled={billingBusy} onclick={() => openBilling('payment-method')} class="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
+								{billingBusy ? 'Opening payment details…' : 'Update payment details'}
+							</button>
+						{/if}
+						<form action="/api/billing/portal?open=tab" method="post" target="_blank" rel="noopener">
+							<button class="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold">Invoices and subscription options ↗</button>
+						</form>
+					</div>
+				{/if}
+				{#if billingError}<p role="alert" class="text-sm text-red-700">{billingError}</p>{/if}
+			</div>
+		{/if}
+	</dialog>
+
+	{#if data.user.subscription}
+		<AccountQRDomain domain={data.domain} enabled={data.domainEnabled} />
+	{/if}
 	{#if page.url.searchParams.has('authError')}<p
 			role="alert"
 			class="rounded-xl bg-red-50 p-4 text-red-800"

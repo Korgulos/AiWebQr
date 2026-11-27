@@ -80,7 +80,7 @@ try {
 	userId = result.rows[0].user_id;
 	request('/api/auth/login', 'POST', { email, password });
 	console.log('PASS production login and session');
-	assert.match(request('/'), /Welcome back/);
+	assert.match(request('/'), /My QR codes/);
 	console.log('PASS authenticated dashboard');
 	const created = request('/api/campaigns', 'POST', {
 		title: 'Temporary deployment check',

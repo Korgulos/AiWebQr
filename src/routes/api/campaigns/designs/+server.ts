@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
+import { domainSetupEnabled } from '$lib/server/qr-domains';
 import { validPublicId } from '$lib/server/public-ids';
 import { env } from '$env/dynamic/private';
 import { put, del } from '@vercel/blob';
@@ -86,7 +87,19 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
 		const expected =
 			row.qr_payload ||
 			`${url.origin}/api/campaigns/redirect?token=${encodeURIComponent(row.slug)}`;
-		if (content !== expected) {
+		let branded = '';
+		if (content !== expected && !row.qr_payload && domainSetupEnabled()) {
+			const {
+				rows: [domain]
+			} = await client.query<{ hostname: string }>(
+				`SELECT d.hostname FROM custom_qr_domains d JOIN users u USING (user_id)
+				  WHERE d.user_id = $1 AND d.verified_at IS NOT NULL AND u.subscription`,
+				[locals.user.user_id]
+			);
+			if (domain)
+				branded = `https://${domain.hostname}/api/campaigns/redirect?token=${encodeURIComponent(row.slug)}`;
+		}
+		if (content !== expected && (!branded || content !== branded)) {
 			await client.query('ROLLBACK');
 			return json(
 				{ error: 'Campaign content changed. Reload and generate the QR again.' },

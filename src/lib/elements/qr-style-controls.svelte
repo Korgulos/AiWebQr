@@ -1,8 +1,7 @@
 <script lang="ts">
-	import { bodyShapes, eyeShapes, type BodyShape } from '$lib/qr-design';
+	import { bodyShapes, eyeShapes, type BodyShape, type EyeShape } from '$lib/qr-design';
 	import EyeColorControl from './eye-color-control.svelte';
 	import EyeShapePreview from './eye-shape-preview.svelte';
-	import type { CornerSquareType, CornerDotType } from 'qr-code-styling';
 
 	let {
 		mainColor = $bindable(),
@@ -45,8 +44,8 @@
 		eyeFrameMode: 'solid' | 'linear' | 'radial';
 		eyeBallMode: 'solid' | 'linear' | 'radial';
 		bodyStyle: BodyShape;
-		frameStyle: CornerSquareType;
-		ballStyle: CornerDotType;
+		frameStyle: EyeShape;
+		ballStyle: EyeShape;
 		lowContrast: boolean;
 	} = $props();
 </script>

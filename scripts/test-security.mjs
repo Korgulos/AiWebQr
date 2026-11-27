@@ -343,7 +343,14 @@ try {
 			db.query = async (sql) => {
 				calls++;
 				if (calls === 1)
-					return [{ campaign_id: 22, backlink_id: 1, destination_url: 'https://example.com/menu' }];
+					return [
+						{
+							campaign_id: 22,
+							backlink_id: 1,
+							destination_url: 'https://example.com/menu',
+							subscription: true
+						}
+					];
 				assert.match(sql, /INSERT INTO backlink_clicks/);
 				return [];
 			};
@@ -353,6 +360,26 @@ try {
 			assert.equal(response.status, 302);
 			assert.equal(response.headers.get('location'), 'https://example.com/menu');
 			assert.equal(calls, 1);
+		}
+	);
+	await check(
+		'Free dynamic links render an escaped destination and do not redirect automatically',
+		async () => {
+			db.query = async () => [
+				{
+					campaign_id: 22,
+					backlink_id: 1,
+					destination_url: 'https://example.com/menu?a=1&b=2',
+					subscription: false
+				}
+			];
+			const response = await redirects.GET(
+				event('/api/campaigns/redirect?token=test-token-123456')
+			);
+			assert.equal(response.status, 200);
+			assert.equal(response.headers.get('location'), null);
+			assert.equal(response.headers.get('cache-control'), 'no-store');
+			assert.match(await response.text(), /href="https:\/\/example\.com\/menu\?a=1&amp;b=2"/);
 		}
 	);
 	const account = await load('routes/api/account/+server.ts');

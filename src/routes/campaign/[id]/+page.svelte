@@ -7,7 +7,6 @@
 	import CampaignQRGallery from '$lib/elements/campaign-qr-gallery.svelte';
 	import Generator from '$lib/elements/qr-generator.svelte';
 	import ArtisticGenerator from '$lib/elements/artistic-generator.svelte';
-	import Nav from '$lib/elements/nav/nav.svelte';
 	import ContentForm from '$lib/elements/qr-content-form.svelte';
 	import { contentFields, type ContentType } from '$lib/qr-content';
 	import { onMount } from 'svelte';
@@ -15,10 +14,12 @@
 	let campaign: any = $state(null);
 	let galleryRevision = $state(0);
 	let backlinkMode = $state<'standard' | 'artistic' | null>(null);
+	let useBrandedDomain = $state(false);
+	const brandedDomain = $derived(page.data.brandedDomain);
 	let backlink = $derived(
 		campaign?.qr_payload ||
 			(campaign?.public_token
-				? `${page.url.origin}/api/campaigns/redirect?token=${encodeURIComponent(campaign.public_token)}`
+				? `${useBrandedDomain && brandedDomain ? `https://${brandedDomain}` : page.url.origin}/api/campaigns/redirect?token=${encodeURIComponent(campaign.public_token)}`
 				: '')
 	);
 	let editing = $state(false);
@@ -143,12 +144,15 @@
 	});
 </script>
 
-<Nav></Nav>
-<div class="w-full px-4 py-8 sm:px-6 lg:px-8">
+<main class="w-full px-4 py-8 sm:px-6 lg:px-8">
 	{#if loading}
 		<div class="py-8 text-center">Loading campaign...</div>
 	{:else if campaign}
-		<a href="/campaign" class="mb-5 inline-block text-indigo-600">← All campaigns</a>
+		<a
+			href={campaign.status === 'archived' ? '/?view=archive' : '/'}
+			class="mb-5 inline-block text-indigo-600"
+			>{campaign.status === 'archived' ? 'Archived QR codes' : 'My QR codes'}</a
+		>
 		{#if savedMessage}<p role="status" class="mb-4 text-emerald-700">{savedMessage}</p>{/if}
 		{#if editing}<CampaignWizard
 				editCampaign={campaign}
@@ -159,7 +163,7 @@
 					await loadCampaign();
 				}}
 			/>{/if}
-		<div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+		<div class="grid items-start gap-8 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
 			<section class="mb-8 min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white">
 				<h1 class="border-b border-slate-200 p-6 text-3xl font-bold">Campaign details</h1>
 				{#if error}<p role="alert" class="px-6 py-3 text-red-700">{error}</p>{/if}
@@ -323,6 +327,12 @@
 					</div>{/if}
 				{#if backlink}
 					<div class="border-t border-slate-200 p-5 sm:px-6">
+						{#if !campaign.qr_payload && brandedDomain}
+							<label class="mb-4 flex items-center gap-2 text-sm font-semibold">
+								<input type="checkbox" bind:checked={useBrandedDomain} />
+								Use {brandedDomain} for this QR design
+							</label>
+						{/if}
 						<label for="campaign-backlink" class="text-sm font-medium text-slate-500"
 							>{campaign.qr_payload ? 'QR content' : 'Backlink · tracking URL'}</label
 						>
@@ -452,4 +462,4 @@
 			<span class="block sm:inline">{error}</span>
 		</div>
 	{/if}
-</div>
+</main>

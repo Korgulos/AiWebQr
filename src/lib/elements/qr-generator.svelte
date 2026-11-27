@@ -7,6 +7,7 @@
 		decorateQR,
 		exportQR,
 		type BodyShape,
+		type EyeShape,
 		type FrameStyle
 	} from '$lib/qr-design';
 	import QRStyleControls from '$lib/elements/qr-style-controls.svelte';
@@ -19,8 +20,11 @@
 		type ContentType
 	} from '$lib/qr-content';
 	import type QRCodeStyling from 'qr-code-styling';
-	import type { Options, CornerSquareType, CornerDotType } from 'qr-code-styling';
+	import type { Options } from 'qr-code-styling';
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import SavedQRStyles from './saved-qr-styles.svelte';
+	import type { QRStyle } from '$lib/qr-style-preset';
 
 	let {
 		fixedContent = '',
@@ -101,8 +105,8 @@
 			? '#ffffff'
 			: '#111827'
 	);
-	let frameStyle = $state<CornerSquareType>('square');
-	let ballStyle = $state<CornerDotType>('square');
+	let frameStyle = $state<EyeShape>('square');
+	let ballStyle = $state<EyeShape>('square');
 	let uploadedLogo = $state('');
 	let logoSize = $state(0.3);
 	let logoPadding = $state(4);
@@ -176,6 +180,62 @@
 				: [])
 		].some((color) => contrastRatio(color, transparent ? '#ffffff' : backgroundColor) < 4.5)
 	);
+	function readStyle(): QRStyle {
+		return {
+			mainColor,
+			backgroundColor,
+			transparent,
+			useGradient,
+			gradientColor1,
+			gradientColor2,
+			gradientType,
+			gradientRotation,
+			customEyes,
+			eyeFrameColor,
+			eyeBallColor,
+			eyeFrameMode,
+			eyeBallMode,
+			eyeFrameEndColor,
+			eyeBallEndColor,
+			eyeFrameRotation,
+			eyeBallRotation,
+			bodyStyle,
+			outerFrame,
+			frameColor,
+			frameCaption,
+			frameStyle,
+			ballStyle
+		};
+	}
+
+	function applyStyle(style: QRStyle) {
+		({
+			mainColor,
+			backgroundColor,
+			transparent,
+			useGradient,
+			gradientColor1,
+			gradientColor2,
+			gradientType,
+			gradientRotation,
+			customEyes,
+			eyeFrameColor,
+			eyeBallColor,
+			eyeFrameMode,
+			eyeBallMode,
+			eyeFrameEndColor,
+			eyeBallEndColor,
+			eyeFrameRotation,
+			eyeBallRotation,
+			bodyStyle,
+			outerFrame,
+			frameColor,
+			frameCaption,
+			frameStyle,
+			ballStyle
+		} = style);
+	}
+
 	function resetDesign() {
 		mainColor = '#111827';
 		backgroundColor = '#ffffff';
@@ -775,6 +835,12 @@
 								{saveMessage}
 							</p>{/if}
 					</div>{/if}
+
+				{#if page.data.user?.subscription}
+					{#key page.data.user.public_id}
+						<SavedQRStyles readDesign={readStyle} applyDesign={applyStyle} />
+					{/key}
+				{/if}
 
 				<section class="rounded-2xl border border-slate-200 bg-white p-5">
 					<h3 class="text-sm font-semibold text-slate-800">Start with a style</h3>

@@ -1,5 +1,13 @@
 # Development backend migration
 
+011_paddle_billing.sql adds the account-to-checkout and subscription mapping. Apply it before rolling out billing and the associated account deletion checks.
+
+010_custom_qr_domains.sql adds account-owned branded QR domains with DNS verification. Apply it before enabling custom domains.
+
+009_campaign_folders.sql adds account-owned campaign folders. Apply it before rolling out the updated workspace.
+
+008_qr_style_presets.sql adds account-scoped saved styles for the standard QR generator. Apply it before enabling Pro style presets.
+
 007_login_rate_limits.sql adds shared counters for password sign-in. Apply it before
 starting the updated app. Run `node scripts/migrate-development.mjs 007_login_rate_limits`
 against the selected development database. The production migration runner includes it.

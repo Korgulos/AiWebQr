@@ -1,8 +1,9 @@
 <script lang="ts">
 	import LocalDate from '$lib/elements/local-date.svelte';
-	let { showSignup = true }: { showSignup?: boolean } = $props();
+	let { showSignup = true, account }: { showSignup?: boolean; account?: AuthUser } = $props();
 	import logo from '$lib/assets/qr-code-sm.png';
-	import { authStore } from '$lib/stores/authStore';
+	import { authStore, type AuthUser } from '$lib/stores/authStore';
+	const user = $derived(account ?? $authStore.user);
 	import { login, register, logout } from '$lib/auth';
 	import SocialSignIn from '$lib/elements/social-sign-in.svelte';
 
@@ -195,25 +196,22 @@
 				<img src={logo} alt="" width="36" height="36" class="size-9" />
 				<span>QR<span class="text-indigo-600">Gen</span>Me</span>
 			</a>
-			{#if !$authStore.user}<div
-					class="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex"
-				>
-					{#if $authStore.user}<a href="/" class="hover:text-indigo-600">Dashboard</a>{/if}
+			{#if !user}<div class="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex">
+					{#if user}<a href="/" class="hover:text-indigo-600">Dashboard</a>{/if}
 					<a href="/qr-gen" class="hover:text-indigo-600">QR generator</a>
 					<a href="/arte-qr-gen" class="hover:text-indigo-600">Artistic QR</a>
-					{#if $authStore.user}<a href="/campaign" class="hover:text-indigo-600">My campaigns</a
-						>{/if}
-					{#if !$authStore.user}<a href="/#help" class="hover:text-indigo-600">How it works</a>{/if}
+					{#if user}<a href="/campaign" class="hover:text-indigo-600">My campaigns</a>{/if}
+					{#if !user}<a href="/#help" class="hover:text-indigo-600">How it works</a>{/if}
 				</div>{/if}
 			<div class="flex items-center gap-3 text-sm">
-				{#if $authStore.user}
+				{#if user}
 					<details class="relative z-30" use:accountDropdown>
 						<summary
 							class="flex cursor-pointer list-none items-center gap-3 rounded-full border border-slate-200 p-1.5 pr-3 hover:bg-slate-50"
 							aria-label="User account"
 						>
-							{#if $authStore.user.avatar_data}<img
-									src={$authStore.user.avatar_data}
+							{#if user.avatar_data}<img
+									src={user.avatar_data}
 									alt=""
 									width="40"
 									height="40"
@@ -221,7 +219,7 @@
 								/>{:else}<span
 									class="flex size-10 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-700"
 									aria-hidden="true"
-									>{$authStore.user.name
+									>{user.name
 										.trim()
 										.split(/\s+/)
 										.map((part) => part[0])
@@ -230,24 +228,27 @@
 										.toUpperCase()}</span
 								>
 							{/if}
-							<span class="hidden font-medium text-slate-700 sm:block"
-								>{$authStore.user.name.trim()}</span
+							<span class="hidden font-medium text-slate-700 sm:block">{user.name.trim()}</span
 							><span aria-hidden="true">⌄</span>
 						</summary>
 						<div
 							class="absolute right-0 mt-3 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
 						>
 							<div class="border-b border-slate-100 p-5">
-								<p class="font-semibold text-slate-900">{$authStore.user.name.trim()}</p>
-								<p class="mt-1 break-all text-sm text-slate-500">{$authStore.user.email.trim()}</p>
+								<p class="font-semibold text-slate-900">{user.name.trim()}</p>
+								<p class="mt-1 break-all text-sm text-slate-500">{user.email.trim()}</p>
 								<p class="mt-3 text-xs text-slate-500">
-									Member since <LocalDate value={$authStore.user.signup} dateOnly />
+									Member since <LocalDate value={user.signup} dateOnly />
 								</p>
 							</div>
 							<div class="p-2">
 								<a href="/settings" class="block rounded-lg px-3 py-3 hover:bg-indigo-50"
 									>Account settings</a
-								><button
+								>
+								<a href="/privacy" class="block rounded-lg px-3 py-3 hover:bg-indigo-50"
+									>Privacy policy</a
+								>
+								<button
 									onclick={handleLogout}
 									class="w-full rounded-lg px-3 py-3 text-left text-red-600 hover:bg-red-50"
 									>Sign out</button
@@ -267,7 +268,7 @@
 						>
 					{/if}
 				{/if}
-				{#if !$authStore.user}<button
+				{#if !user}<button
 						type="button"
 						class="rounded-lg border border-slate-200 p-2 md:hidden"
 						aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'}
@@ -288,9 +289,9 @@
 					</button>{/if}
 			</div>
 		</div>
-		{#if mobileOpen && !$authStore.user}
+		{#if mobileOpen && !user}
 			<div id="mobile-menu" class="space-y-1 border-t border-slate-100 py-3 md:hidden">
-				{#if $authStore.user}<a
+				{#if user}<a
 						href="/"
 						onclick={() => (mobileOpen = false)}
 						class="block rounded-lg px-3 py-3 hover:bg-indigo-50">Dashboard</a
@@ -305,16 +306,15 @@
 					onclick={() => (mobileOpen = false)}
 					class="block rounded-lg px-3 py-3 hover:bg-indigo-50">Artistic QR</a
 				>
-				{#if $authStore.user}<a
-						href="/campaign"
-						class="block rounded-lg px-3 py-3 hover:bg-indigo-50">My campaigns</a
+				{#if user}<a href="/campaign" class="block rounded-lg px-3 py-3 hover:bg-indigo-50"
+						>My campaigns</a
 					>{/if}
-				{#if !$authStore.user}<a
+				{#if !user}<a
 						href="/#help"
 						onclick={() => (mobileOpen = false)}
 						class="block rounded-lg px-3 py-3 hover:bg-indigo-50">How it works</a
 					>{/if}
-				{#if !$authStore.user}<button
+				{#if !user}<button
 						onclick={showLogin}
 						class="block w-full rounded-lg px-3 py-3 text-left hover:bg-indigo-50">Log in</button
 					>{/if}

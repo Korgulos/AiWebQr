@@ -3,6 +3,7 @@
 declare global {
 	namespace App {
 		interface Locals {
+			qrDomainOwner?: number;
 			user: { user_id: number; session_version?: number } | null;
 		}
 		interface PageData {

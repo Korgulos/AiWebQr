@@ -6,7 +6,6 @@
 	import type { PageData } from './$types';
 	let { data }: { data: PageData } = $props();
 	import CampaignWizard from '$lib/elements/campaign-wizard.svelte';
-	import Nav from '$lib/elements/nav/nav.svelte';
 
 	let campaigns: any[] = $state([]);
 	let loading = $state(true);
@@ -37,11 +36,10 @@
 	});
 </script>
 
-<Nav></Nav>
-<div class="w-full px-4 py-8 sm:px-6 lg:px-8">
-	<h1 class="mb-8 text-3xl font-bold">Your campaigns</h1>
+<main class="w-full px-4 py-8 sm:px-6 lg:px-8">
+	<h1 class="mb-8 text-3xl font-bold">Create a QR code</h1>
 
-	<div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+	<div class="grid items-start gap-8 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
 		<div class="min-w-0">
 			{#if data.user}
 				<CampaignWizard
@@ -104,4 +102,4 @@
 			{/if}
 		</section>
 	</div>
-</div>
+</main>

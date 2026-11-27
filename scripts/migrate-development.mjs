@@ -12,7 +12,12 @@ if (
 		'004_public_ids',
 		'005_campaign_qr_gallery',
 		'006_social_accounts',
-		'007_login_rate_limits'
+		'007_login_rate_limits',
+		'008_qr_style_presets',
+		'009_campaign_folders',
+		'010_custom_qr_domains',
+		'011_paddle_billing',
+		'012_billing_email'
 	].includes(version)
 )
 	throw new Error('Unknown migration');

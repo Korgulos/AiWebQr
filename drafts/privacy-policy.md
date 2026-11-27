@@ -4,7 +4,7 @@ Last updated: 23 October 2026
 
 ## Who operates this service
 
-QR Gen Me at qr-gen-me.com is operated by Dejan Katić. For privacy questions,
+QR Gen Me at qr-gen-me.com is operated by the QR Gen Me team. For privacy questions,
 account access or deletion requests, contact **korgulos.inc@gmail.com**.
 
 ## Account and sign-in data
@@ -23,6 +23,14 @@ they are not saved in our application database.
 If Microsoft sign-in is enabled, we similarly use your Microsoft account
 identifier, name and available email address for sign-in and account management.
 We do not request mailbox, file or calendar access.
+
+## Billing data
+
+If you use QR Gen Me Pro, Paddle processes payment and billing information. We
+store Paddle transaction, customer and subscription identifiers, the subscription
+status and an alternative billing email if you choose to save one. We use this
+information to manage billing and plan access. Card details are entered in
+Paddle's payment form.
 
 ## QR codes, campaigns and files
 

@@ -44,6 +44,7 @@
 	let generatorMode = $state<'standard' | 'artistic'>('standard');
 	function finish() {
 		saved = null;
+		status = 'active';
 		purpose = null;
 		title = '';
 		description = '';
@@ -383,6 +384,16 @@
 					? 'Tracked link · visits appear in campaign analytics.'
 					: 'Direct QR content · saved to your account. Scans cannot be counted and content cannot change in already printed codes.'}
 			</p>
+			{#if !editCampaign}
+				<label class="flex items-center gap-2 text-sm">
+					<input
+						type="checkbox"
+						checked={status === 'paused'}
+						onchange={(event) => (status = event.currentTarget.checked ? 'paused' : 'active')}
+					/>
+					Save as paused
+				</label>
+			{/if}
 			{#if error}<p role="alert" class="text-red-700">{error}</p>{/if}
 			<button
 				disabled={busy}

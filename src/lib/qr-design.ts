@@ -21,6 +21,7 @@ export const eyeShapes = [
 	'classy',
 	'classy-rounded'
 ] as const;
+export type EyeShape = (typeof eyeShapes)[number];
 export const qrFrames = [
 	{ id: 'none', label: 'No frame' },
 	{ id: 'outline', label: 'Outline' },

@@ -3,6 +3,7 @@ import { db, users } from '$lib/server/db';
 import bcrypt from 'bcrypt';
 import { del } from '@vercel/blob';
 import { env } from '$env/dynamic/private';
+import { closeBillingBeforeAccountDeletion } from '$lib/server/paddle-billing';
 import { sessionCookie } from '$lib/server/session';
 import type { RequestHandler } from './$types';
 
@@ -113,6 +114,11 @@ export const DELETE: RequestHandler = async ({ locals, request, cookies }) => {
 		if (!current.rows.length) {
 			await client.query('ROLLBACK');
 			return json({ error: 'Account changed. Please sign in again.' }, { status: 409 });
+		}
+		const billingError = await closeBillingBeforeAccountDeletion(client, user.user_id);
+		if (billingError) {
+			await client.query('ROLLBACK');
+			return json({ error: billingError }, { status: 409 });
 		}
 		const assets = await client.query(
 			'SELECT public_url FROM campaign_assets WHERE user_id=$1 UNION ALL SELECT image_url AS public_url FROM campaign_qr_designs WHERE user_id=$1',

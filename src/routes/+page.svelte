@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { qrTools } from '$lib/qr-tools';
 	import Dashboard from '$lib/elements/dashboard.svelte';
+	import Workspace from '$lib/elements/workspace.svelte';
 	import type { PageData } from './$types';
 	let { data }: { data: PageData } = $props();
 	import Nav from '$lib/elements/nav/nav.svelte';
@@ -11,13 +12,17 @@
 
 <svelte:head>
 	<title
-		>{data.user ? 'Dashboard | QR Gen Me' : 'Free QR Code Generator with Logo | QR Gen Me'}</title
+		>{data.user
+			? `${data.view === 'statistics' ? 'Statistics' : data.view === 'archive' ? 'Archived QR codes' : 'My QR codes'} | QR Gen Me`
+			: 'Free QR Code Generator with Logo | QR Gen Me'}</title
 	>
 </svelte:head>
-<Nav bind:this={navigation} />
 {#if data.user}
-	<Dashboard {data} />
+	<Workspace user={data.user}>
+		{#key data.view}<Dashboard {data} />{/key}
+	</Workspace>
 {:else}
+	<Nav bind:this={navigation} />
 	<main>
 		<section id="generator" aria-label="Create your QR code"><Generator /></section>
 		<section
@@ -116,8 +121,13 @@
 			</section>
 		{/if}
 	</main>
+	<footer class="border-t border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
+		<nav aria-label="Site information" class="flex flex-wrap justify-center gap-x-5 gap-y-2 underline underline-offset-4">
+			<a href="/pricing">Pricing</a>
+			<a href="/terms">Terms of service</a>
+			<a href="/privacy">Privacy policy</a>
+			<a href="/refund">Refund policy</a>
+			<a href="mailto:korgulos.inc@gmail.com">Contact</a>
+		</nav>
+	</footer>
 {/if}
-<footer class="border-t border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
-	QR Gen Me · Made for real-world connections.
-	<a href="/privacy" class="ml-3 underline underline-offset-4">Privacy policy</a>
-</footer>

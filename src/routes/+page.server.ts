@@ -1,62 +1,73 @@
 import { safeTimeZone } from '$lib/server/time-zone';
 import { db } from '$lib/server/db';
+import { analyticsDays, dailyActivity, deviceActivity } from '$lib/server/workspace-analytics';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ parent, setHeaders, locals, cookies }) => {
+export const load: PageServerLoad = async ({ parent, setHeaders, locals, cookies, url }) => {
+	const section = url.searchParams.get('view');
+	const view = section === 'statistics' || section === 'archive' ? section : 'library';
 	const { user } = await parent();
-	const timeZone = safeTimeZone(cookies.get('qr_timezone'));
-	if (!user) return { dashboard: null };
+	const account = locals.user;
+	if (!user || !account) return { view, library: null, analytics: null };
+
 	setHeaders({ 'Cache-Control': 'private, no-store' });
+	const timeZone = safeTimeZone(cookies.get('qr_timezone'));
 	try {
-		const summary = await db.query<{
-			campaigns: number;
-			active: number;
-			total: number;
-			visitors: number;
-			bots: number;
-		}>(
-			`SELECT
-		 (SELECT count(*)::int FROM campaigns WHERE user_id=$1) AS campaigns,
-		 (SELECT count(*)::int FROM campaigns WHERE user_id=$1 AND status='active') AS active,
-		 count(s.id)::int AS total, count(DISTINCT s.visitor_hash) FILTER(WHERE NOT s.is_bot)::int AS visitors,
-		 count(s.id) FILTER(WHERE s.is_bot)::int AS bots
-		 FROM scan_events s JOIN campaigns c ON c.campaign_id=s.campaign_id
-		 WHERE c.user_id=$1 AND s.occurred_at >= now()-interval '30 days'`,
-			[locals.user!.user_id]
+		if (view !== 'statistics') {
+			const library = await db.query<{
+				id: string;
+				title: string;
+				description: string | null;
+				status: string;
+				purpose: string | null;
+				created_at: string;
+				qr_payload: string | null;
+				public_token: string | null;
+				link_available: boolean;
+				openings: number;
+				folder_id: string | null;
+			}>(
+				`SELECT c.public_id AS id, c.title, c.description, CASE WHEN c.status IN ('active', 'archived') THEN c.status ELSE 'paused' END AS status,
+				        c.purpose, c.created_at, c.folder_id,
+				        c.qr_payload, b.slug AS public_token,
+				        coalesce(c.status = 'active' AND c.purpose IN ('url', 'pdf', 'mp3', 'gallery')
+				          AND b.is_active
+				          AND (b.expiration_date IS NULL OR b.expiration_date > now()), false) AS link_available,
+				        activity.openings
+				   FROM campaigns c LEFT JOIN backlinks b
+				     ON b.backlink_id = c.backlink_id AND b.user_id = c.user_id
+				   CROSS JOIN LATERAL (
+				     SELECT count(*)::int AS openings FROM scan_events s
+				      WHERE s.campaign_id = c.campaign_id
+				        AND s.occurred_at >= (((now() AT TIME ZONE $3)::date - 29)::timestamp AT TIME ZONE $3)
+				        AND s.occurred_at < (((now() AT TIME ZONE $3)::date + 1)::timestamp AT TIME ZONE $3)
+				   ) activity
+				  WHERE c.user_id = $1 AND (c.status IS NOT DISTINCT FROM 'archived') = $2
+				  ORDER BY c.created_at DESC, c.campaign_id DESC`,
+				[account.user_id, view === 'archive', timeZone]
+			);
+			const folders = await db.query<{ id: string; name: string }>(
+				'SELECT folder_id AS id, name FROM campaign_folders WHERE user_id = $1 ORDER BY lower(name), folder_id',
+				[account.user_id]
+			);
+			return { view, library, folders, analytics: null };
+		}
+
+		const pro = user.subscription === true;
+		const days = analyticsDays(url.searchParams.get('days'), pro);
+		const requestedCampaign = url.searchParams.get('campaign');
+		const campaigns = await db.query<{ id: string; title: string }>(
+			'SELECT public_id AS id, title FROM campaigns WHERE user_id = $1 ORDER BY title, public_id',
+			[account.user_id]
 		);
-		const campaigns = await db.query<{
-			campaign_id: string;
-			title: string;
-			description: string | null;
-			status: string;
-			created_at: string;
-			total: number;
-			visitors: number;
-		}>(
-			`SELECT c.public_id AS campaign_id,c.title,c.description,c.status,c.created_at,
-		 count(s.id)::int AS total, count(DISTINCT s.visitor_hash) FILTER(WHERE NOT s.is_bot)::int AS visitors
-		 FROM campaigns c LEFT JOIN scan_events s ON s.campaign_id=c.campaign_id AND s.occurred_at >= now()-interval '30 days'
-		 WHERE c.user_id=$1 GROUP BY c.campaign_id ORDER BY c.created_at DESC LIMIT 20`,
-			[locals.user!.user_id]
-		);
-		const daily = await db.query<{ day: string; total: number }>(
-			`SELECT d.day::text AS day, count(s.id)::int AS total
-		 FROM (
-		   SELECT (now() AT TIME ZONE $2)::date - days_ago AS day
-		   FROM generate_series(0, 13) AS offsets(days_ago)
-		 ) d
-		 LEFT JOIN (scan_events s JOIN campaigns c ON c.campaign_id=s.campaign_id AND c.user_id=$1)
-		 ON s.occurred_at >= (d.day::timestamp AT TIME ZONE $2)
-		 AND s.occurred_at < ((d.day + 1)::timestamp AT TIME ZONE $2)
-		 GROUP BY d.day ORDER BY d.day`,
-			[locals.user!.user_id, timeZone]
-		);
-		return {
-			dashboard: { summary: summary[0], campaigns, daily, timeZone },
-			dashboardError: false
-		};
+		const campaign = campaigns.find(({ id }) => id === requestedCampaign)?.id ?? '';
+		const [daily, devices] = await Promise.all([
+			dailyActivity(account.user_id, timeZone, days, campaign),
+			pro ? deviceActivity(account.user_id, timeZone, days, campaign) : Promise.resolve([])
+		]);
+		return { view, library: null, analytics: { daily, campaigns, days, campaign, devices, pro } };
 	} catch {
-		console.error('Dashboard analytics unavailable');
-		return { dashboard: null, dashboardError: true };
+		console.error('Unable to load QR workspace', view);
+		return { view, library: null, analytics: null };
 	}
 };

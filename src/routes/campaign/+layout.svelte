@@ -1,7 +1,12 @@
-<script>
-	let { children } = $props();
+<script lang="ts">
+	import Workspace from '$lib/elements/workspace.svelte';
+	import type { LayoutProps } from './$types';
+
+	let { children, data }: LayoutProps = $props();
 </script>
 
-<div class="min-h-screen bg-gray-50">
-	{@render children()}
-</div>
+{#if data.user}
+	<Workspace user={data.user}>
+		{@render children()}
+	</Workspace>
+{/if}
