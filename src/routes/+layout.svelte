@@ -4,7 +4,7 @@
 	import { qrTools } from '$lib/qr-tools';
 	import { page } from '$app/state';
 	import { authStore } from '$lib/stores/authStore';
-	import { invalidateAll } from '$app/navigation';
+	import { afterNavigate, invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import {
 		readAnalyticsPreference,
@@ -15,6 +15,7 @@
 	let { children, data }: LayoutProps = $props();
 	let mounted = $state(false);
 	let analyticsPreference = $state<ReturnType<typeof readAnalyticsPreference>>();
+	let showDetailedPreferences = $state(false);
 	const showCookiePreferences = $derived(
 		mounted &&
 			data.analyticsId &&
@@ -24,7 +25,11 @@
 	function setAnalyticsPreference(preference: 'allow' | 'deny') {
 		saveAnalyticsPreference(preference);
 		analyticsPreference = preference;
+		showDetailedPreferences = false;
 	}
+	afterNavigate(() => {
+		showDetailedPreferences = false;
+	});
 	$effect(() => {
 		if (mounted && data.analyticsId && analyticsPreference === 'allow') {
 			trackAnalyticsPage(data.analyticsId, page.url, page.route.id);
@@ -139,10 +144,39 @@
 </svelte:head>
 {@render children()}
 
-{#if showCookiePreferences && (!analyticsPreference || page.route.id === '/cookies')}
-	<CookiePreferences
-		inline={page.route.id === '/cookies'}
-		preference={analyticsPreference}
-		save={setAnalyticsPreference}
-	/>
+{#if showCookiePreferences}
+	{#if page.route.id === '/cookies' || showDetailedPreferences}
+		<CookiePreferences
+			inline={page.route.id === '/cookies'}
+			preference={analyticsPreference}
+			save={setAnalyticsPreference}
+			close={() => (showDetailedPreferences = false)}
+		/>
+	{:else if !analyticsPreference}
+		<section
+			aria-labelledby="cookie-notice-heading"
+			class="fixed inset-x-3 bottom-3 z-50 mx-auto max-h-[calc(100dvh-1.5rem)] max-w-xl overflow-auto rounded-xl border border-slate-200 bg-white p-4 shadow-lg sm:p-5"
+		>
+			<h2 id="cookie-notice-heading" class="font-semibold text-slate-950">Cookies on QR Gen Me</h2>
+			<p class="mt-1 text-sm text-slate-700">
+				Essential cookies keep the site working. Optional analytics cookies help us understand how
+				people use it. See our <a class="underline" href="/cookies">Cookie Policy</a>.
+			</p>
+			<div class="mt-3 flex flex-wrap gap-2">
+				<button
+					type="button"
+					class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+					onclick={() => setAnalyticsPreference('allow')}>Accept all</button
+				>
+				<button
+					type="button"
+					class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+					onclick={() => {
+						setAnalyticsPreference('deny');
+						showDetailedPreferences = true;
+					}}>Reject optional</button
+				>
+			</div>
+		</section>
+	{/if}
 {/if}

@@ -1,14 +1,22 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+
 	let {
 		inline,
 		preference,
-		save
+		save,
+		close
 	}: {
 		inline: boolean;
 		preference: 'allow' | 'deny' | undefined;
 		save: (preference: 'allow' | 'deny') => void;
+		close: () => void;
 	} = $props();
 	let analytics = $derived(preference === 'allow');
+	let heading: HTMLHeadingElement;
+	onMount(() => {
+		if (!inline) heading.focus();
+	});
 </script>
 
 <section
@@ -18,10 +26,17 @@
 		? 'mx-auto max-w-3xl px-5 pb-12'
 		: 'fixed inset-x-3 bottom-3 z-50 mx-auto max-h-[calc(100dvh-1.5rem)] max-w-xl overflow-auto rounded-xl border border-slate-200 bg-white p-4 shadow-lg sm:p-5'}
 >
-	<h2 id="cookie-preferences-heading" class="font-semibold text-slate-950">Cookie preferences</h2>
+	<h2
+		bind:this={heading}
+		tabindex="-1"
+		id="cookie-preferences-heading"
+		class="font-semibold text-slate-950"
+	>
+		Cookie preferences
+	</h2>
 	{#if !inline}
 		<p class="mt-1 text-sm text-slate-700">
-			Choose whether to allow optional analytics. You can change your choice in the
+			Analytics is off. You can close these settings or change your choice in the
 			<a class="underline" href="/cookies#cookie-preferences">Cookie Policy</a>.
 		</p>
 	{/if}
@@ -71,12 +86,19 @@
 				></span>
 			</span>
 		</label>
-		<div class="mt-3">
+		<div class="mt-3 flex flex-wrap gap-2">
 			<button
 				type="submit"
 				class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
 				>Save choices</button
 			>
+			{#if !inline}
+				<button
+					type="button"
+					class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+					onclick={close}>Close</button
+				>
+			{/if}
 		</div>
 		{#if inline && preference}
 			<p role="status" class="mt-2 text-sm text-slate-600">
