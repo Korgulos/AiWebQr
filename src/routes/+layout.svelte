@@ -150,7 +150,6 @@
 			inline={page.route.id === '/cookies'}
 			preference={analyticsPreference}
 			save={setAnalyticsPreference}
-			close={() => (showDetailedPreferences = false)}
 		/>
 	{:else if !analyticsPreference}
 		<section
@@ -162,12 +161,7 @@
 				Essential cookies keep the site working. Optional analytics cookies help us understand how
 				people use it. See our <a class="underline" href="/cookies">Cookie Policy</a>.
 			</p>
-			<div class="mt-3 flex flex-wrap gap-2">
-				<button
-					type="button"
-					class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-					onclick={() => setAnalyticsPreference('allow')}>Accept all</button
-				>
+			<div class="mt-3 flex flex-wrap items-center gap-2">
 				<button
 					type="button"
 					class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
@@ -175,6 +169,11 @@
 						setAnalyticsPreference('deny');
 						showDetailedPreferences = true;
 					}}>Reject optional</button
+				>
+				<button
+					type="button"
+					class="ml-auto rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+					onclick={() => setAnalyticsPreference('allow')}>Accept all</button
 				>
 			</div>
 		</section>
