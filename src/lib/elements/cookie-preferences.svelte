@@ -71,18 +71,10 @@
 				></span>
 			</span>
 		</label>
-		<div class="mt-3 flex flex-wrap gap-2">
-			<button
-				type="button"
-				class="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-900 hover:bg-slate-50"
-				onclick={() => {
-					analytics = false;
-					save('deny');
-				}}>Reject optional</button
-			>
+		<div class="mt-3">
 			<button
 				type="submit"
-				class="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-900 hover:bg-slate-50"
+				class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
 				>Save choices</button
 			>
 		</div>
