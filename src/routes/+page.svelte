@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { qrTools } from '$lib/qr-tools';
+	import { homeTitle, qrTools } from '$lib/qr-tools';
 	import Dashboard from '$lib/elements/dashboard.svelte';
 	import Workspace from '$lib/elements/workspace.svelte';
 	import type { PageData } from './$types';
@@ -14,7 +14,7 @@
 	<title
 		>{data.user
 			? `${data.view === 'statistics' ? 'Statistics' : data.view === 'archive' ? 'Archived QR codes' : 'My QR codes'} | QR Gen Me`
-			: 'Free QR Code Generator with Logo | QR Gen Me'}</title
+			: homeTitle}</title
 	>
 </svelte:head>
 {#if data.user}
@@ -24,33 +24,18 @@
 {:else}
 	<Nav bind:this={navigation} />
 	<main>
-		<section id="generator" aria-label="Create your QR code"><Generator /></section>
-		<section
-			class="relative overflow-hidden border-b border-indigo-100 bg-gradient-to-br from-indigo-50 via-white to-violet-50"
-		>
-			<div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-				<p class="mb-5 text-sm font-semibold uppercase tracking-widest text-indigo-600">
-					Small code. Endless possibilities.
-				</p>
-				<h1 class="max-w-3xl text-4xl font-bold tracking-tight text-slate-950 sm:text-6xl">
-					Free QR Code Generator<br /><span class="text-indigo-600">with your own style.</span>
-				</h1>
-				<p class="mt-6 max-w-xl text-lg leading-8 text-slate-600">
-					Your link, your style. Create a custom QR code in seconds — ready for your next menu,
-					business card or big idea.
-				</p>
-				<div class="mt-7 flex flex-wrap gap-3 text-sm text-slate-600">
-					<span class="rounded-full border border-indigo-100 bg-white px-4 py-2"
-						>No account needed</span
-					>
-					<span class="rounded-full border border-indigo-100 bg-white px-4 py-2"
-						>Free PNG & SVG export</span
-					>
-					<span class="rounded-full border border-indigo-100 bg-white px-4 py-2"
-						>Colors & custom logos</span
-					>
-				</div>
-			</div>
+		<section id="generator" aria-labelledby="generator-title">
+			<Generator>
+				{#snippet intro()}
+					<h1 id="generator-title" class="text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">
+						Free QR Code Generator
+					</h1>
+					<p class="mt-3 max-w-lg leading-7 text-slate-600">
+						Create a QR code for a link, Wi-Fi network, or contact. Customize the colors and logo,
+						then download a PNG or SVG without signing up.
+					</p>
+				{/snippet}
+			</Generator>
 		</section>
 		<section class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8" aria-labelledby="qr-tools">
 			<h2 id="qr-tools" class="text-3xl font-bold text-slate-900">A QR code for what you need</h2>
@@ -87,17 +72,16 @@
 				class="mt-10 flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-slate-900 p-8 text-white"
 			>
 				<div>
-					<h3 class="text-xl font-semibold">A little more creative?</h3>
+					<h3 class="text-xl font-semibold">Animated GIF QR code examples</h3>
 					<p class="mt-2 text-slate-300">
-						Try our free artistic and animated QR code generator. Blend your code with a photo or
-						GIF background.
+						Explore animated QR codes for event screens and digital invitations, and open any example
+						in the generator to make it your own.
 					</p>
 				</div>
 				<a
-					href="/arte-qr-gen"
+					href="/arte-qr-gen#artistic-examples"
 					class="rounded-lg bg-white px-5 py-3 font-semibold text-slate-900 hover:bg-indigo-50"
-					>Artistic & Animated QR Code Generator →</a
-				>
+					>Browse GIF QR code examples →</a
 				>
 			</div>
 		</section>

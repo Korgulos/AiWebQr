@@ -1,4 +1,4 @@
-<svelte:head><title>Pricing | QR Gen Me</title></svelte:head>
+<svelte:head><title>Pricing &amp; Plans | QR Gen Me</title></svelte:head>
 
 <main class="mx-auto max-w-4xl px-5 py-12">
 	<a href="/" class="text-sm font-semibold text-indigo-600">← QR Gen Me</a>

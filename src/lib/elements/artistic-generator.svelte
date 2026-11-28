@@ -200,14 +200,14 @@
 					Free Artistic & Animated QR Code Generator
 				</h1>
 				<p class="mt-5 max-w-3xl text-lg leading-8 text-slate-600">
-					Create a QR code with a GIF background or blend it with your own photo. Use this free
-					artistic QR code generator to download PNG artwork for print or an animated QR code as a
-					GIF for digital displays, without an account.
+					Use the GIF QR code generator to turn an animated background into a QR code for digital
+					invitations or event screens. You can also use a photo and download a static PNG for print.
+					Both formats are free to download without an account.
 				</p>
 				<a
 					href="#artistic-examples"
 					class="mt-5 inline-block font-semibold text-indigo-700 underline underline-offset-4"
-					>Explore artistic & animated QR examples →</a
+					>Explore artistic & GIF QR code examples →</a
 				>
 			</header>
 		{/if}
@@ -491,7 +491,7 @@
 			</div>
 			<section id="artistic-examples" class="mt-12 scroll-mt-6" aria-labelledby="examples-title">
 				<h2 id="examples-title" class="text-3xl font-bold text-slate-900">
-					Artistic & animated QR code examples
+					Artistic & animated GIF QR code examples
 				</h2>
 				<p class="mt-4 max-w-3xl leading-7 text-slate-600">
 					These original demo designs encode https://www.qr-gen-me.com/. Replace that URL with your

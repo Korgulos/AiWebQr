@@ -1,7 +1,7 @@
 <script lang="ts">
 	import '../app.css';
 	import CookiePreferences from '$lib/elements/cookie-preferences.svelte';
-	import { qrTools } from '$lib/qr-tools';
+	import { homeTitle, qrTools } from '$lib/qr-tools';
 	import { page } from '$app/state';
 	import { authStore } from '$lib/stores/authStore';
 	import { afterNavigate, invalidateAll } from '$app/navigation';
@@ -39,8 +39,9 @@
 		...Object.fromEntries(qrTools.map((tool) => [`/${tool.slug}`, tool.description])),
 		'/': 'Free QR code generator with custom colors, logos and shapes. Create QR codes online and download PNG or SVG files without signing up.',
 		'/arte-qr-gen':
-			'Create artistic QR codes with images and animated GIF backgrounds. Customize your design and test that your QR code scans before sharing.',
-		'/pricing': 'Compare the Free and Pro QR Gen Me plans.',
+			'Turn a photo or GIF into an artistic QR code. Download a static PNG or an animated GIF, and try ready-to-use examples for events and invitations.',
+		'/pricing':
+			'Compare QR Gen Me Free and Pro plans. Create static QR codes for free, or get more campaigns, custom QR domains, and advanced scan analytics with Pro.',
 		'/terms': 'Read the QR Gen Me terms of service.',
 		'/refund': 'Learn how to request a refund for QR Gen Me Pro.',
 		'/cookies': 'See which cookies QR Gen Me uses and manage your analytics preferences.',
@@ -59,7 +60,7 @@
 			alt: 'QR Gen Me — Custom QR codes with artistic designs.'
 		},
 		'/': {
-			title: 'Free QR Code Generator with Logo | QR Gen Me',
+			title: homeTitle,
 			image: 'home',
 			alt: 'QR Gen Me — Small code. Endless possibilities. Custom QR codes with artistic designs.'
 		},
@@ -67,6 +68,11 @@
 			title: 'Free Artistic & Animated QR Code Generator | QR Gen Me',
 			image: 'artistic',
 			alt: 'QR Gen Me Artistic QR — Make a code. Make it art. Images and animated GIFs.'
+		},
+		'/pricing': {
+			title: 'Pricing & Plans | QR Gen Me',
+			image: 'home',
+			alt: 'QR Gen Me — Custom QR codes with artistic designs.'
 		},
 		'/wifi-qr-code-generator': {
 			title: 'Free WiFi QR Code Generator | QR Gen Me',
@@ -79,7 +85,7 @@
 			alt: 'QR Gen Me vCard QR — One scan. A new connection.'
 		},
 		'/qr-code-with-logo': {
-			title: 'Free QR Code Generator with Logo — PNG & SVG | QR Gen Me',
+			title: 'QR Code Generator with Logo | QR Gen Me',
 			image: 'logo',
 			alt: 'QR Gen Me — Your code. Your signature. Custom logos, colors and frames.'
 		}

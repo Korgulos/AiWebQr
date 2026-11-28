@@ -198,7 +198,7 @@
 			</a>
 			{#if !user}<div class="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex">
 					{#if user}<a href="/" class="hover:text-indigo-600">Dashboard</a>{/if}
-					<a href="/qr-gen" class="hover:text-indigo-600">QR generator</a>
+					<a href="/#generator" class="hover:text-indigo-600">QR generator</a>
 					<a href="/arte-qr-gen" class="hover:text-indigo-600">Artistic QR</a>
 					{#if user}<a href="/campaign" class="hover:text-indigo-600">My campaigns</a>{/if}
 					{#if !user}<a href="/#help" class="hover:text-indigo-600">How it works</a>{/if}
@@ -300,7 +300,7 @@
 						class="block rounded-lg px-3 py-3 hover:bg-indigo-50">Dashboard</a
 					>{/if}
 				<a
-					href="/qr-gen"
+					href="/#generator"
 					onclick={() => (mobileOpen = false)}
 					class="block rounded-lg px-3 py-3 hover:bg-indigo-50">QR generator</a
 				>

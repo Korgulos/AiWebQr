@@ -21,7 +21,7 @@
 	} from '$lib/qr-content';
 	import type QRCodeStyling from 'qr-code-styling';
 	import type { Options } from 'qr-code-styling';
-	import { onMount } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import SavedQRStyles from './saved-qr-styles.svelte';
 	import type { QRStyle } from '$lib/qr-style-preset';
@@ -32,6 +32,7 @@
 		initialContentType = 'url',
 		expandLogo = false,
 		hideIntro = false,
+		intro,
 		embedded = false,
 		onSave
 	}: {
@@ -39,6 +40,7 @@
 		initialContentType?: ContentType;
 		expandLogo?: boolean;
 		hideIntro?: boolean;
+		intro?: Snippet;
 		embedded?: boolean;
 		onSave?: (file: Blob, content: string) => Promise<void>;
 	} = $props();
@@ -477,25 +479,26 @@
 					class="mb-8 grid items-stretch gap-6 md:grid-cols-2 md:gap-8"
 				>
 					<div class="self-center py-3">
-						<h2 class="text-3xl font-bold text-gray-900">Make it yours</h2>
-						<p class="mt-3 max-w-lg leading-7 text-gray-600">
-							Enter a link or text, customize your code, and download it. No account needed.
-						</p>
+						{#if intro}
+							{@render intro()}
+						{:else}
+							<h2 class="text-3xl font-bold text-gray-900">Make it yours</h2>
+							<p class="mt-3 max-w-lg leading-7 text-gray-600">
+								Enter a link or text, customize your code, and download it. No account needed.
+							</p>
+						{/if}
 					</div>
 					<a
 						href="/arte-qr-gen"
 						class="group flex min-h-44 items-center justify-between gap-4 overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-800 p-5 text-white shadow-sm transition-shadow hover:shadow-lg sm:gap-6 sm:p-6"
 					>
 						<div class="min-w-0">
-							<p class="text-xs font-semibold uppercase tracking-widest text-indigo-200">
-								Artistic QR
-							</p>
-							<h3 class="mt-2 text-xl font-bold sm:text-2xl">Bring your QR to life.</h3>
+							<h2 class="text-xl font-bold sm:text-2xl">Animated QR Code Generator</h2>
 							<p class="mt-2 max-w-xs text-sm leading-6 text-indigo-100">
 								Turn an image or animated GIF into a QR code.
 							</p>
 							<span class="mt-4 inline-flex items-center gap-2 text-sm font-semibold"
-								>Try Artistic QR <span
+								>Try the generator <span
 									aria-hidden="true"
 									class="transition-transform group-hover:translate-x-1">→</span
 								></span

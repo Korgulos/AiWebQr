@@ -1,5 +1,7 @@
 import type { ContentType } from './qr-content';
 
+export const homeTitle = 'Free QR Code Generator – PNG & SVG | QR Gen Me';
+
 type Tool = {
 	slug: string;
 	type: ContentType;
@@ -95,7 +97,7 @@ export const qrTools: Tool[] = [
 		slug: 'qr-code-with-logo',
 		type: 'url',
 		label: 'QR code with logo',
-		title: 'Free QR Code Generator with Logo — PNG & SVG | QR Gen Me',
+		title: 'QR Code Generator with Logo | QR Gen Me',
 		description:
 			'Make a custom QR code with your logo, colors and shapes. Upload a PNG, JPEG or WebP logo and download the finished QR code as PNG or SVG for free.',
 		intro:
