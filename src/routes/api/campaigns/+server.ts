@@ -5,7 +5,7 @@ import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
 import type { Campaign } from '$lib/server/db';
 import { validPublicId, publicCampaign } from '$lib/server/public-ids';
-import { nanoid } from 'nanoid';
+import { randomBytes } from 'node:crypto';
 import { prepareCampaign } from '$lib/campaign-purposes';
 import {
 	campaignLimitMessage,
@@ -143,7 +143,7 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
 
 	try {
 		// Create a unique slug for the backlink
-		let slug = nanoid(24);
+		let slug = randomBytes(18).toString('base64url');
 
 		// Start a transaction
 		const client = await db.getClient();

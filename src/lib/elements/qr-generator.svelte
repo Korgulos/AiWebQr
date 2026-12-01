@@ -21,7 +21,7 @@
 	} from '$lib/qr-content';
 	import type QRCodeStyling from 'qr-code-styling';
 	import type { Options } from 'qr-code-styling';
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import SavedQRStyles from './saved-qr-styles.svelte';
 	import type { QRStyle } from '$lib/qr-style-preset';
@@ -71,7 +71,7 @@
 	let ready = $state(false);
 	let qrCode: QRCodeStyling | null = $state(null);
 	let previewContainer: HTMLDivElement | null = $state(null);
-	let contentType = $state<ContentType>(initialContentType);
+	let contentType = $state<ContentType>(untrack(() => initialContentType));
 	let values = $state(emptyContent());
 	const hasContent = $derived(
 		Object.entries(values).some(

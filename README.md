@@ -90,7 +90,6 @@ node scripts/migrate-development.mjs 006_social_accounts
 
 Each invocation selects one migration. The runner uses transactions, an advisory lock and a checksum ledger; unchanged applied migrations are skipped. It also creates a local analytics secret if absent. Never edit an applied migration. Verify the target database and existing migration state before execution; historical deployment notes are not a live schema inventory.
 
-The separate Drizzle scaffold in `src/lib/server/db/` contains a placeholder `user` table and does not model the application schema. Do not use `npm run db:push` or the Drizzle migration commands to synchronize the application database. See [migration notes](migrations/README.md) for implementation history.
 
 ## Validation
 

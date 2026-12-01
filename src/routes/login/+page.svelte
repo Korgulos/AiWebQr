@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { preventDefault } from 'svelte/legacy';
+	import { untrack } from 'svelte';
 
 	import { page } from '$app/state';
 	import { goto, invalidateAll } from '$app/navigation';
@@ -9,7 +10,7 @@
 	import type { PageData } from './$types';
 	let { data }: { data: PageData } = $props();
 
-	let email = $state(data.pendingLink?.email || '');
+	let email = $state(untrack(() => data.pendingLink?.email || ''));
 	let password = $state('');
 	let error = $state('');
 	let loading = $state(false);
