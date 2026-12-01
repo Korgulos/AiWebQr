@@ -20,6 +20,7 @@
 		"@eslint/js": "^9.26.0",
 		"@sveltejs/adapter-auto": "^4.0.0",
 		"@sveltejs/adapter-node": "^5.5.8",
+		"@sveltejs/adapter-vercel": "6.3.5",
 		"@sveltejs/kit": "^2.70.4",
 		"@sveltejs/vite-plugin-svelte": "^5.0.0",
 		"@types/node": "^22",
@@ -30,6 +31,7 @@
 		"eslint-config-prettier": "^10.0.1",
 		"eslint-plugin-svelte": "^2.46.1",
 		"globals": "^15.15.0",
+		"postcss": "^8.5.34",
 		"prettier": "^3.4.2",
 		"prettier-plugin-svelte": "^3.3.3",
 		"prettier-plugin-tailwindcss": "^0.6.10",
@@ -41,8 +43,7 @@
 		"tailwindcss-animate": "^1.0.7",
 		"typescript": "^5.8.3",
 		"typescript-eslint": "^8.32.1",
-		"vite": "^6.4.3",
-		"postcss": "^8.5.34"
+		"vite": "^6.4.3"
 	},
 	"dependencies": {
 		"@neondatabase/serverless": "^0.10.4",
