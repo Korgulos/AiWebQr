@@ -7,7 +7,6 @@
 	import Nav from '$lib/elements/nav/nav.svelte';
 	import Generator from '$lib/elements/qr-generator.svelte';
 	import { authStore } from '$lib/stores/authStore';
-	let navigation: ReturnType<typeof Nav> | undefined = $state();
 </script>
 
 <svelte:head>
@@ -22,7 +21,7 @@
 		{#key data.view}<Dashboard {data} />{/key}
 	</Workspace>
 {:else}
-	<Nav bind:this={navigation} />
+	<Nav />
 	<main>
 		<section id="generator" aria-labelledby="generator-title">
 			<Generator>
@@ -97,16 +96,17 @@
 					Create an account to manage your QR campaigns. You can always create and download standard
 					QR codes without signing up.
 				</p>
-				<button
-					onclick={() => navigation?.showRegister()}
-					class="mt-6 rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700"
-					>Create an account</button
+				<a
+					href="/signup"
+					class="mt-6 inline-block rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700"
+					>Create an account</a
 				>
 			</section>
 		{/if}
 	</main>
 	<footer class="border-t border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
 		<nav aria-label="Site information" class="flex flex-wrap justify-center gap-x-5 gap-y-2 underline underline-offset-4">
+			<a href="/guides">Guides</a>
 			<a href="/pricing">Pricing</a>
 			<a href="/terms">Terms of service</a>
 			<a href="/privacy">Privacy policy</a>

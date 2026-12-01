@@ -95,3 +95,30 @@ Integration validation: scripts/test-development-analytics.mjs creates a tempora
 disabled-login user/campaign, exercises real handlers and PostgreSQL storage, checks
 repeats, HEAD exclusion, owner isolation, inactive links and metrics outage fallback,
 then removes its own fixtures. It must run only against the development database.
+
+013_blog.sql creates the article table and adds one unpublished sample guide.
+014_news_blocks.sql adds ordered JSONB content and accepts underscores in page slugs.
+Existing articles remain readable and switch to blocks when edited and saved.
+015_user_admin.sql adds a server-managed `users.is_admin` flag, defaulting to false.
+016_site_page_paths.sql adds unique custom paths and keeps existing `/news/<slug>` URLs.
+Run the development migration runner for `013_blog`, `014_news_blocks`,
+`015_user_admin` and `016_site_page_paths` in order. The production migration runner includes these versions.
+
+Grant access to an existing, trusted account in the intended database:
+
+```sql
+UPDATE users
+SET is_admin = true
+WHERE email = 'admin@example.com'
+RETURNING email, is_admin;
+```
+
+Sign in with that account and open `/admin`. Set `is_admin` to false to revoke
+access. The flag is checked in the database on every admin page request and image
+upload, so changes take effect without restarting the app or signing in again.
+
+Page text, ordering, image URLs and captions are stored in Neon. Uploads use the
+existing public Vercel Blob store and accept PNG, JPEG and WebP up to 3 MB. Uploaded
+image URLs can be accessed directly, even when the associated page is a draft.
+Publishing exposes the page at its saved path and adds it to the sitemap.
+Changes to a page path take effect on save. The former path becomes available for reuse.

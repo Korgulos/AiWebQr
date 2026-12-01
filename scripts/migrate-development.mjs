@@ -17,7 +17,11 @@ if (
 		'009_campaign_folders',
 		'010_custom_qr_domains',
 		'011_paddle_billing',
-		'012_billing_email'
+		'012_billing_email',
+		'013_blog',
+		'014_news_blocks',
+		'015_user_admin',
+		'016_site_page_paths'
 	].includes(version)
 )
 	throw new Error('Unknown migration');

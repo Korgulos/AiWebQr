@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '../app.css';
 	import CookiePreferences from '$lib/elements/cookie-preferences.svelte';
+	import { newsDescription, newsTitle } from '$lib/news';
 	import { homeTitle, qrTools } from '$lib/qr-tools';
 	import { page } from '$app/state';
 	import { authStore } from '$lib/stores/authStore';
@@ -32,9 +33,10 @@
 	});
 	$effect(() => {
 		if (mounted && data.analyticsId && analyticsPreference === 'allow') {
-			trackAnalyticsPage(data.analyticsId, page.url, page.route.id);
+			trackAnalyticsPage(data.analyticsId, page.url, page.route.id, article?.path);
 		}
 	});
+	const signupTitle = 'Create a Free QR Campaign Account | QR Gen Me';
 	const publicDescriptions: Record<string, string> = {
 		...Object.fromEntries(qrTools.map((tool) => [`/${tool.slug}`, tool.description])),
 		'/': 'Free QR code generator with custom colors, logos and shapes. Create QR codes online and download PNG or SVG files without signing up.',
@@ -42,6 +44,9 @@
 			'Turn a photo or GIF into an artistic QR code. Download a static PNG or an animated GIF, and try ready-to-use examples for events and invitations.',
 		'/pricing':
 			'Compare QR Gen Me Free and Pro plans. Create static QR codes for free, or get more campaigns, custom QR domains, and advanced scan analytics with Pro.',
+		'/guides': newsDescription,
+		'/signup':
+			'Create a free QR Gen Me account to manage QR campaigns and update where your printed QR codes send visitors.',
 		'/terms': 'Read the QR Gen Me terms of service.',
 		'/refund': 'Learn how to request a refund for QR Gen Me Pro.',
 		'/cookies': 'See which cookies QR Gen Me uses and manage your analytics preferences.',
@@ -90,14 +95,43 @@
 			alt: 'QR Gen Me — Your code. Your signature. Custom logos, colors and frames.'
 		}
 	};
-	const social = $derived(socialPages[page.url.pathname] || socialPages['/']);
-	const socialImage = $derived(`https://www.qr-gen-me.com/og/${social.image}.png`);
-
-	const indexable = $derived(!data.user && Object.hasOwn(publicDescriptions, page.url.pathname));
-	const description = $derived(
-		publicDescriptions[page.url.pathname] || 'Manage your QR Gen Me account and QR code campaigns.'
+	const article = $derived(
+		page.route.id === '/[...pagePath]' && page.status === 200
+			? (page.data.post as
+					| {
+							title: string;
+							description: string;
+							path: string;
+							published_at: Date;
+							updated_at: Date;
+					  }
+					| undefined)
+			: undefined
 	);
-	const canonical = $derived(`https://www.qr-gen-me.com${page.url.pathname}`);
+	const publicRoute = $derived(
+		['/guides', '/signup'].includes(page.route.id ?? '') || Boolean(article)
+	);
+	const social = $derived(socialPages[page.url.pathname] || socialPages['/']);
+	const socialTitle = $derived(
+		article
+			? `${article.title} | QR Gen Me`
+			: page.route.id === '/guides'
+				? newsTitle
+				: page.route.id === '/signup'
+					? signupTitle
+					: social.title
+	);
+	const socialImage = $derived(`https://www.qr-gen-me.com/og/${social.image}.png`);
+	const indexable = $derived(
+		page.status === 200 &&
+			(publicRoute || (!data.user && Object.hasOwn(publicDescriptions, page.url.pathname)))
+	);
+	const description = $derived(
+		article?.description ||
+			publicDescriptions[page.url.pathname] ||
+			'Manage your QR Gen Me account and QR code campaigns.'
+	);
+	const canonical = $derived(`https://www.qr-gen-me.com${article?.path || page.url.pathname}`);
 	$effect(() => {
 		authStore.setUser(data.user);
 	});
@@ -127,8 +161,12 @@
 		<link rel="canonical" href={canonical} />
 		<meta property="og:url" content={canonical} />
 		<meta property="og:site_name" content="QR Gen Me" />
-		<meta property="og:type" content="website" />
-		<meta property="og:title" content={social.title} />
+		<meta property="og:type" content={article ? 'article' : 'website'} />
+		{#if article}
+			<meta property="article:published_time" content={article.published_at.toISOString()} />
+			<meta property="article:modified_time" content={article.updated_at.toISOString()} />
+		{/if}
+		<meta property="og:title" content={socialTitle} />
 		<meta property="og:description" content={description} />
 		<meta property="og:image" content={socialImage} />
 		<meta property="og:image:secure_url" content={socialImage} />
@@ -137,7 +175,7 @@
 		<meta property="og:image:height" content="630" />
 		<meta property="og:image:alt" content={social.alt} />
 		<meta name="twitter:card" content="summary_large_image" />
-		<meta name="twitter:title" content={social.title} />
+		<meta name="twitter:title" content={socialTitle} />
 		<meta name="twitter:description" content={description} />
 		<meta name="twitter:image" content={socialImage} />
 		<meta name="twitter:image:alt" content={social.alt} />

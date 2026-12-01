@@ -78,10 +78,10 @@ function stopAnalytics() {
 	gtag('consent', 'update', { ...advertisingConsent, analytics_storage: 'denied' });
 }
 
-function pageLocation(url: URL, routeId: string, firstPage: boolean) {
-	const path = toolPaths.has(url.pathname)
-		? url.pathname
-		: routeId.replace(/\[[^/\]]+\]/g, 'detail');
+function pageLocation(url: URL, routeId: string, firstPage: boolean, articlePath?: string) {
+	const path =
+		articlePath ??
+		(toolPaths.has(url.pathname) ? url.pathname : routeId.replace(/\[[^/\]]+\]/g, 'detail'));
 	const safe = new URL(path, url.origin);
 	if (firstPage) {
 		for (const name of marketingParams) {
@@ -98,17 +98,25 @@ function externalReferrer() {
 	return ['https:', 'http:'].includes(referrer.protocol) ? referrer.origin : '';
 }
 
-export function trackAnalyticsPage(id: string, url: URL, routeId: string | null) {
+export function trackAnalyticsPage(
+	id: string,
+	url: URL,
+	routeId: string | null,
+	articlePath?: string
+) {
 	if (
 		readAnalyticsPreference() !== 'allow' ||
 		!routeId ||
 		routeId === '/view/[id]' ||
-		routeId === '/analytics-draft'
+		(routeId === '/[...pagePath]' && !articlePath) ||
+		routeId === '/analytics-draft' ||
+		routeId === '/admin' ||
+		routeId.startsWith('/admin/')
 	) {
 		stopAnalytics();
 		return;
 	}
-	const page = pageLocation(url, routeId, !currentPage);
+	const page = pageLocation(url, routeId, !currentPage, articlePath);
 	if (active && currentPage && new URL(currentPage).pathname === new URL(page).pathname) return;
 	currentReferrer = currentPage ?? externalReferrer();
 	currentPage = page;

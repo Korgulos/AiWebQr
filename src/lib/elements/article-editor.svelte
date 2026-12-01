@@ -1,0 +1,200 @@
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import { articleBlockLabels, imageUrl, maxArticleBlocks, type ArticleBlock } from '$lib/news';
+	import ArticleBlocks from './article-blocks.svelte';
+
+	let {
+		initialBlocks,
+		uploading = $bindable(false)
+	}: { initialBlocks: ArticleBlock[]; uploading?: boolean } = $props();
+	let nextId = 0;
+	let items = $state(
+		untrack(() => initialBlocks.map((block) => ({ id: nextId++, block: { ...block } })))
+	);
+	let uploadId = $state<number | null>(null);
+	let uploadError = $state('');
+	let preview = $state(false);
+	let announcement = $state('');
+
+	const fieldClass =
+		'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900';
+	const types = Object.keys(articleBlockLabels) as ArticleBlock['type'][];
+	const blocks = $derived(items.map(({ block }) => block));
+
+	function add(type: ArticleBlock['type']) {
+		if (items.length >= maxArticleBlocks) return;
+		const block: ArticleBlock =
+			type === 'image' ? { type, url: '', alt: '', caption: '' } : { type, text: '' };
+		items.push({ id: nextId++, block });
+		announcement = `${articleBlockLabels[type]} added.`;
+	}
+
+	function move(index: number, direction: -1 | 1) {
+		const target = index + direction;
+		if (target < 0 || target >= items.length) return;
+		const [item] = items.splice(index, 1);
+		items.splice(target, 0, item);
+		announcement = `${articleBlockLabels[item.block.type]} moved to position ${target + 1}.`;
+	}
+
+	function remove(index: number) {
+		const [item] = items.splice(index, 1);
+		announcement = `${articleBlockLabels[item.block.type]} removed.`;
+	}
+
+	async function upload(event: Event, id: number) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file || uploading) return;
+		uploading = true;
+		uploadId = id;
+		uploadError = '';
+		try {
+			const response = await fetch('/api/admin/images', { method: 'POST', body: file });
+			const result = await response.json().catch(() => null);
+			if (!response.ok || typeof result?.url !== 'string' || !imageUrl(result.url)) {
+				uploadError = result?.error || 'Could not upload the image. Please try again.';
+				return;
+			}
+			const item = items.find((item) => item.id === id);
+			if (item?.block.type === 'image') item.block.url = result.url;
+			announcement = 'Image uploaded.';
+		} catch {
+			uploadError = 'Could not upload the image. Please try again.';
+		} finally {
+			uploading = false;
+		}
+	}
+</script>
+
+<section aria-labelledby="content-heading" class="space-y-4">
+	<div class="flex flex-wrap items-center justify-between gap-3">
+		<h3 id="content-heading" class="text-xl font-bold">Page content</h3>
+		<button
+			type="button"
+			class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50"
+			aria-expanded={preview}
+			onclick={() => (preview = !preview)}>{preview ? 'Hide preview' : 'Show preview'}</button
+		>
+	</div>
+	<input type="hidden" name="blocks" value={JSON.stringify(blocks)} />
+	<p class="sr-only" role="status">{announcement}</p>
+	{#if !items.length}<p class="text-slate-600">
+			Add a content block to start building your page.
+		</p>{/if}
+	{#each items as item, index (item.id)}
+		{@const block = item.block}
+		<div
+			class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4"
+			role="group"
+			aria-label={articleBlockLabels[block.type] + ' ' + (index + 1)}
+		>
+			<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+				<span class="font-semibold text-slate-900">{articleBlockLabels[block.type]}</span>
+				<div class="flex flex-wrap gap-2 text-sm">
+					<button
+						type="button"
+						onclick={() => move(index, -1)}
+						disabled={index === 0}
+						class="rounded px-2 py-1 text-indigo-700 hover:bg-indigo-100 disabled:text-slate-400"
+						>Move up</button
+					>
+					<button
+						type="button"
+						onclick={() => move(index, 1)}
+						disabled={index === items.length - 1}
+						class="rounded px-2 py-1 text-indigo-700 hover:bg-indigo-100 disabled:text-slate-400"
+						>Move down</button
+					>
+					<button
+						type="button"
+						onclick={() => remove(index)}
+						disabled={uploading && uploadId === item.id}
+						class="rounded px-2 py-1 text-red-700 hover:bg-red-100">Remove</button
+					>
+				</div>
+			</div>
+			{#if block.type === 'image'}
+				{@const src = imageUrl(block.url)}
+				{#if src}<img
+						{src}
+						alt={block.alt}
+						class="mb-3 max-h-48 max-w-full rounded-lg object-contain"
+						referrerpolicy="no-referrer"
+					/>{/if}
+				<div class="grid gap-3">
+					<label class="text-sm font-medium"
+						>Upload image
+						<input
+							type="file"
+							accept="image/png,image/jpeg,image/webp"
+							disabled={uploading}
+							onchange={(event) => upload(event, item.id)}
+							class="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-100 file:px-3 file:py-2 file:font-semibold file:text-indigo-900"
+						/>
+					</label>
+					{#if uploadId === item.id}
+						{#if uploading}<p role="status" class="text-sm text-slate-600">Uploading image…</p>{/if}
+						{#if uploadError}<p role="alert" class="text-sm text-red-800">{uploadError}</p>{/if}
+					{/if}
+					<label class="text-sm font-medium"
+						>Image URL
+						<input
+							class={fieldClass}
+							type="url"
+							bind:value={block.url}
+							maxlength="2048"
+							placeholder="https://"
+						/>
+					</label>
+					<label class="text-sm font-medium"
+						>Alternate text
+						<input
+							class={fieldClass}
+							bind:value={block.alt}
+							maxlength="250"
+							placeholder="Describe the image for readers who cannot see it"
+						/>
+					</label>
+					<label class="text-sm font-medium"
+						>Caption (optional)
+						<input class={fieldClass} bind:value={block.caption} maxlength="500" />
+					</label>
+				</div>
+			{:else if block.type === 'paragraph'}
+				<textarea
+					class={fieldClass}
+					aria-label="Paragraph text"
+					bind:value={block.text}
+					rows="4"
+					maxlength="30000"
+				></textarea>
+			{:else}
+				<input
+					class={fieldClass}
+					aria-label={articleBlockLabels[block.type] + ' text'}
+					bind:value={block.text}
+					maxlength="300"
+				/>
+			{/if}
+		</div>
+	{/each}
+	<div class="flex flex-wrap gap-2" aria-label="Add content block">
+		{#each types as type}
+			<button
+				type="button"
+				onclick={() => add(type)}
+				disabled={items.length >= maxArticleBlocks}
+				class="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
+				>Add {articleBlockLabels[type].toLowerCase()}</button
+			>
+		{/each}
+	</div>
+	{#if preview}
+		<section aria-label="Content preview" class="rounded-xl border border-indigo-200 bg-white p-5">
+			<p class="mb-3 text-sm font-semibold text-indigo-800">Content preview</p>
+			<ArticleBlocks {blocks} />
+		</section>
+	{/if}
+</section>

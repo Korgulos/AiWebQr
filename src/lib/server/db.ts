@@ -10,6 +10,7 @@ export interface User {
 	username?: string | null;
 	avatar_data?: string | null;
 	session_version?: number;
+	is_admin?: boolean;
 	user_id: number;
 	name: string;
 	email: string;
