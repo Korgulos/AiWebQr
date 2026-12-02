@@ -155,6 +155,7 @@
 						</label>
 						<ArticleEditor
 							initialBlocks={form?.values?.blocks ?? data.page?.blocks ?? []}
+							initialCover={form?.values ? form.values.cover : data.page?.cover ?? null}
 							bind:uploading
 						/>
 						<div class="flex flex-wrap gap-3">

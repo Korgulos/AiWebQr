@@ -21,14 +21,17 @@ if (
 		'013_blog',
 		'014_news_blocks',
 		'015_user_admin',
-		'016_site_page_paths'
+		'016_site_page_paths',
+		'017_article_cover'
 	].includes(version)
 )
 	throw new Error('Unknown migration');
 const sql = readFileSync(`migrations/${version}.sql`, 'utf8');
 const checksum = createHash('sha256').update(sql).digest('hex');
+const databaseUrl = new URL(env.DATABASE_URL);
+databaseUrl.hostname = databaseUrl.hostname.replace(/-pooler(?=\..*\.neon\.tech$)/, '');
 const client = new pg.Client({
-	connectionString: env.DATABASE_URL,
+	connectionString: databaseUrl.href,
 	connectionTimeoutMillis: 10000
 });
 try {

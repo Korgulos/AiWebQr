@@ -6,7 +6,11 @@ import pg from 'pg';
 const env = parseEnv(readFileSync('.vercel/.env.production.local', 'utf8'));
 const development = parseEnv(readFileSync('.env', 'utf8'));
 if (!env.DATABASE_URL) throw new Error('Production DATABASE_URL missing');
-if (new URL(env.DATABASE_URL).hostname === new URL(development.DATABASE_URL).hostname)
+const databaseUrl = new URL(env.DATABASE_URL);
+const developmentUrl = new URL(development.DATABASE_URL);
+databaseUrl.hostname = databaseUrl.hostname.replace(/-pooler(?=\..*\.neon\.tech$)/, '');
+developmentUrl.hostname = developmentUrl.hostname.replace(/-pooler(?=\..*\.neon\.tech$)/, '');
+if (databaseUrl.hostname === developmentUrl.hostname)
 	throw new Error(
 		'Production and development database hosts match; inspect target before migration'
 	);
@@ -26,10 +30,11 @@ const versions = [
 	'013_blog',
 	'014_news_blocks',
 	'015_user_admin',
-	'016_site_page_paths'
+	'016_site_page_paths',
+	'017_article_cover'
 ];
 const client = new pg.Client({
-	connectionString: env.DATABASE_URL,
+	connectionString: databaseUrl.href,
 	connectionTimeoutMillis: 15000
 });
 try {

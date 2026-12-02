@@ -23,6 +23,8 @@ export type ArticleBlock =
 	| { type: 'heading' | 'subheading' | 'paragraph'; text: string }
 	| { type: 'image'; url: string; alt: string; caption: string };
 
+export type ArticleCover = { source: 'article' | 'custom'; url: string };
+
 export const maxArticleBlocks = 80;
 export const maxArticleBlockData = 200_000;
 

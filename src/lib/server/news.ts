@@ -1,6 +1,12 @@
 import { error, redirect } from '@sveltejs/kit';
 import { db } from './db';
-import { imageUrl, maxArticleBlockData, maxArticleBlocks, type ArticleBlock } from '$lib/news';
+import {
+	imageUrl,
+	maxArticleBlockData,
+	maxArticleBlocks,
+	type ArticleBlock,
+	type ArticleCover
+} from '$lib/news';
 
 export type NewsPage = {
 	id: string;
@@ -8,6 +14,7 @@ export type NewsPage = {
 	title: string;
 	description: string;
 	blocks: ArticleBlock[];
+	cover: ArticleCover | null;
 	published_at: Date | null;
 	updated_at: Date;
 };
@@ -27,7 +34,7 @@ export async function requireSiteAdmin(user: App.Locals['user']) {
 }
 
 export function newsPages(publishedOnly: boolean) {
-	return db.query<Omit<NewsPage, 'blocks'>>(
+	return db.query<Omit<NewsPage, 'blocks' | 'cover'>>(
 		publishedOnly
 			? `SELECT slug AS id, path, title, description, published_at, updated_at FROM blog_posts
 			   WHERE published_at IS NOT NULL ORDER BY published_at DESC, path`
@@ -53,7 +60,7 @@ export async function newsPage(key: { id: string } | { path: string }) {
 	const [page] = await db.query<
 		Omit<NewsPage, 'blocks'> & { blocks: ArticleBlock[] | null; body: string | null }
 	>(
-		`SELECT slug AS id, path, title, description, blocks, body, published_at, updated_at FROM blog_posts
+		`SELECT slug AS id, path, title, description, blocks, cover, body, published_at, updated_at FROM blog_posts
 		 WHERE ${'id' in key ? 'slug = $1' : 'path = $1 AND published_at IS NOT NULL'}`,
 		['id' in key ? key.id : key.path]
 	);

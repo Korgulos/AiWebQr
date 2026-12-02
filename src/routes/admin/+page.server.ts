@@ -3,6 +3,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { newsPage, newsPages, parseArticleBlocks, requireSiteAdmin } from '$lib/server/news';
 import { managedPagePath } from '$lib/server/site-page-path';
 import { db } from '$lib/server/db';
+import { imageUrl, type ArticleCover } from '$lib/news';
 import type { Actions, PageServerLoad } from './$types';
 
 const editorUrl = (id: string) => `/admin?edit=${encodeURIComponent(id)}`;
@@ -46,11 +47,18 @@ export const actions: Actions = {
 		const rawPath = form.get('path');
 		const rawBlocks = form.get('blocks');
 		const blocks = parseArticleBlocks(rawBlocks, false);
+		const coverSource = form.get('coverSource');
+		const coverUrl = field('coverUrl', 2048);
+		const cover: ArticleCover | null =
+			coverSource === 'article' || coverSource === 'custom'
+				? { source: coverSource, url: coverUrl }
+				: null;
 		const values = {
 			path: typeof rawPath === 'string' ? rawPath.trim() : '',
 			title: field('title', 120),
 			description: field('description', 160),
-			blocks
+			blocks,
+			cover
 		};
 		if (intent !== 'save' && intent !== 'publish')
 			return fail(400, { message: 'Choose a page action.', values });
@@ -69,6 +77,20 @@ export const actions: Actions = {
 				values
 			});
 		}
+		if (cover) {
+			const address = imageUrl(cover.url);
+			if (
+				!address ||
+				(cover.source === 'article' &&
+					!blocks.some((block) => block.type === 'image' && block.url === address))
+			) {
+				return fail(400, {
+					message: 'Select an image from the article or enter a valid HTTPS cover image URL.',
+					values
+				});
+			}
+			cover.url = address;
+		}
 		const complete = Boolean(parseArticleBlocks(rawBlocks, true));
 		const incomplete =
 			'Complete all blocks and add alternate text for each image before publishing.';
@@ -81,20 +103,22 @@ export const actions: Actions = {
 			values.title,
 			values.description,
 			JSON.stringify(blocks),
+			cover ? JSON.stringify(cover) : null,
 			intent === 'publish'
 		];
 		try {
 			const changed =
 				editing === null
 					? await db.query(
-							`INSERT INTO blog_posts (slug, path, title, description, blocks, published_at)
-						 VALUES ($1, $2, $3, $4, $5::jsonb, CASE WHEN $6 THEN now() END) RETURNING slug`,
+							`INSERT INTO blog_posts (slug, path, title, description, blocks, cover, published_at)
+							 VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, CASE WHEN $7 THEN now() END) RETURNING slug`,
 							params
 						)
 					: await db.query(
-							`UPDATE blog_posts SET path = $2, title = $3, description = $4, blocks = $5::jsonb, body = NULL, updated_at = now(),
-						 published_at = CASE WHEN $6 THEN COALESCE(published_at, now()) ELSE published_at END
-						 WHERE slug = $1 AND (published_at IS NULL OR $7::boolean) RETURNING slug`,
+							`UPDATE blog_posts SET path = $2, title = $3, description = $4, blocks = $5::jsonb,
+							 cover = $6::jsonb, body = NULL, updated_at = now(),
+							 published_at = CASE WHEN $7 THEN COALESCE(published_at, now()) ELSE published_at END
+							 WHERE slug = $1 AND (published_at IS NULL OR $8::boolean) RETURNING slug`,
 							[...params, complete]
 						);
 			if (!changed.length) {

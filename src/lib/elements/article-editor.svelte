@@ -5,19 +5,34 @@
 		articleLinkUrl,
 		imageUrl,
 		maxArticleBlocks,
-		type ArticleBlock
+		type ArticleBlock,
+		type ArticleCover
 	} from '$lib/news';
 	import ArticleBlocks from './article-blocks.svelte';
 
 	let {
 		initialBlocks,
+		initialCover,
 		uploading = $bindable(false)
-	}: { initialBlocks: ArticleBlock[]; uploading?: boolean } = $props();
+	}: { initialBlocks: ArticleBlock[]; initialCover: ArticleCover | null; uploading?: boolean } =
+		$props();
 	let nextId = 0;
 	let items = $state(
 		untrack(() => initialBlocks.map((block) => ({ id: nextId++, block: { ...block } })))
 	);
-	let uploadId = $state<number | null>(null);
+	let coverChoice = $state(
+		untrack(() => {
+			if (initialCover?.source === 'custom') return 'custom';
+			const selected = items.find(
+				({ block }) => block.type === 'image' && block.url === initialCover?.url
+			);
+			return selected ? String(selected.id) : 'first';
+		})
+	);
+	let customCoverUrl = $state(
+		untrack(() => (initialCover?.source === 'custom' ? initialCover.url : ''))
+	);
+	let uploadId = $state<number | 'cover' | null>(null);
 	let uploadError = $state('');
 	let preview = $state(false);
 	let announcement = $state('');
@@ -34,6 +49,22 @@
 		'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900';
 	const types = Object.keys(articleBlockLabels) as ArticleBlock['type'][];
 	const blocks = $derived(items.map(({ block }) => block));
+	const firstImage = $derived(
+		items.find(({ block }) => block.type === 'image' && imageUrl(block.url))?.block
+	);
+	const selectedImage = $derived(items.find(({ id }) => String(id) === coverChoice)?.block);
+	const coverAddress = $derived(
+		coverChoice === 'custom'
+			? customCoverUrl
+			: selectedImage?.type === 'image'
+				? selectedImage.url
+				: ''
+	);
+	const coverPreview = $derived(
+		coverChoice === 'first'
+			? (firstImage?.type === 'image' && imageUrl(firstImage.url)) || '/og/home.png'
+			: imageUrl(coverAddress)
+	);
 
 	function add(type: ArticleBlock['type']) {
 		if (items.length >= maxArticleBlocks) return;
@@ -54,6 +85,7 @@
 	function remove(index: number) {
 		const [item] = items.splice(index, 1);
 		if (link?.id === item.id) link = null;
+		if (coverChoice === String(item.id)) coverChoice = 'first';
 		announcement = `${articleBlockLabels[item.block.type]} removed.`;
 	}
 
@@ -121,7 +153,7 @@
 		}
 	}
 
-	async function upload(event: Event, id: number) {
+	async function upload(event: Event, id: number | 'cover') {
 		const input = event.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
 		input.value = '';
@@ -136,8 +168,12 @@
 				uploadError = result?.error || 'Could not upload the image. Please try again.';
 				return;
 			}
-			const item = items.find((item) => item.id === id);
-			if (item?.block.type === 'image') item.block.url = result.url;
+			if (id === 'cover') {
+				customCoverUrl = result.url;
+			} else {
+				const item = items.find((item) => item.id === id);
+				if (item?.block.type === 'image') item.block.url = result.url;
+			}
 			announcement = 'Image uploaded.';
 		} catch {
 			uploadError = 'Could not upload the image. Please try again.';
@@ -146,6 +182,74 @@
 		}
 	}
 </script>
+
+<section aria-labelledby="cover-heading" class="space-y-3 rounded-xl border border-slate-200 p-4">
+	<h3 id="cover-heading" class="text-xl font-bold">Cover image</h3>
+	<p class="text-sm text-slate-600" id="cover-help">
+		This image appears on the article card in Guides.
+	</p>
+	<label class="block text-sm font-medium">
+		Image source
+		<select
+			class={fieldClass}
+			bind:value={coverChoice}
+			aria-describedby="cover-help"
+			disabled={uploading && uploadId === 'cover'}
+		>
+			<option value="first">First article image (default)</option>
+			{#each items as { id, block }, index (id)}
+				{#if block.type === 'image' && (imageUrl(block.url) || coverChoice === String(id))}
+					<option value={String(id)}>
+						{block.alt.trim() ? `Image block ${index + 1} · ${block.alt.trim()}` : `Image block ${index + 1}`}
+					</option>
+				{/if}
+			{/each}
+			<option value="custom">Separate cover image</option>
+		</select>
+	</label>
+	<input
+		type="hidden"
+		name="coverSource"
+		value={coverChoice === 'first' || coverChoice === 'custom' ? coverChoice : 'article'}
+	/>
+	<input type="hidden" name="coverUrl" value={coverAddress} />
+	{#if coverChoice === 'custom'}
+		<label class="block text-sm font-medium">
+			Upload cover image
+			<input
+				type="file"
+				accept="image/png,image/jpeg,image/webp"
+				disabled={uploading}
+				onchange={(event) => upload(event, 'cover')}
+				class="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-100 file:px-3 file:font-semibold file:text-indigo-900"
+			/>
+		</label>
+		{#if uploadId === 'cover'}
+			{#if uploading}<p role="status" class="text-sm text-slate-600">Uploading image…</p>{/if}
+			{#if uploadError}<p role="alert" class="text-sm text-red-800">{uploadError}</p>{/if}
+		{/if}
+		<label class="block text-sm font-medium">
+			Cover image URL
+			<input
+				class={fieldClass}
+				type="url"
+				bind:value={customCoverUrl}
+				maxlength="2048"
+				placeholder="https://"
+			/>
+		</label>
+	{/if}
+	{#if coverPreview}
+		<img
+			src={coverPreview}
+			alt="Guides cover preview"
+			width="256"
+			height="144"
+			class="aspect-video w-full max-w-64 rounded-lg bg-slate-100 object-cover"
+			referrerpolicy="no-referrer"
+		/>
+	{/if}
+</section>
 
 <section aria-labelledby="content-heading" class="space-y-4">
 	<div class="flex flex-wrap items-center justify-between gap-3">
