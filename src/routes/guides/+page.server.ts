@@ -1,4 +1,4 @@
-import { imageUrl } from '$lib/news';
+import { articleCoverUrl } from '$lib/news';
 import { db } from '$lib/server/db';
 import { canManageSite, type NewsPage } from '$lib/server/news';
 import type { PageServerLoad } from './$types';
@@ -23,7 +23,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		posts: posts.map(({ cover_url, first_image_url, ...post }) => ({
 			...post,
-			cover: imageUrl(cover_url ?? '') ?? imageUrl(first_image_url ?? '') ?? '/og/home.png'
+			cover: articleCoverUrl(cover_url, first_image_url) ?? '/og/home.png'
 		})),
 		canEdit
 	};

@@ -13,6 +13,7 @@
 		trackAnalyticsPage
 	} from '$lib/client/analytics';
 	import type { LayoutProps } from './$types';
+	import type { PageServerData as ArticlePageData } from './[...pagePath]/$types';
 	let { children, data }: LayoutProps = $props();
 	let mounted = $state(false);
 	let analyticsPreference = $state<ReturnType<typeof readAnalyticsPreference>>();
@@ -97,16 +98,11 @@
 	};
 	const article = $derived(
 		page.route.id === '/[...pagePath]' && page.status === 200
-			? (page.data.post as
-					| {
-							title: string;
-							description: string;
-							path: string;
-							published_at: Date;
-							updated_at: Date;
-					  }
-					| undefined)
+			? (page.data.post as ArticlePageData['post'] | undefined)
 			: undefined
+	);
+	const articleCover = $derived(
+		article ? (page.data.coverImage as ArticlePageData['coverImage'] | undefined) : undefined
 	);
 	const publicRoute = $derived(
 		['/guides', '/signup'].includes(page.route.id ?? '') || Boolean(article)
@@ -121,7 +117,10 @@
 					? signupTitle
 					: social.title
 	);
-	const socialImage = $derived(`https://www.qr-gen-me.com/og/${social.image}.png`);
+	const socialImage = $derived(
+		articleCover?.url ?? `https://www.qr-gen-me.com/og/${social.image}.png`
+	);
+	const socialImageAlt = $derived(articleCover?.alt ?? social.alt);
 	const indexable = $derived(
 		page.status === 200 &&
 			(publicRoute || (!data.user && Object.hasOwn(publicDescriptions, page.url.pathname)))
@@ -163,22 +162,26 @@
 		<meta property="og:site_name" content="QR Gen Me" />
 		<meta property="og:type" content={article ? 'article' : 'website'} />
 		{#if article}
-			<meta property="article:published_time" content={article.published_at.toISOString()} />
+			{#if article.published_at}
+				<meta property="article:published_time" content={article.published_at.toISOString()} />
+			{/if}
 			<meta property="article:modified_time" content={article.updated_at.toISOString()} />
 		{/if}
 		<meta property="og:title" content={socialTitle} />
 		<meta property="og:description" content={description} />
 		<meta property="og:image" content={socialImage} />
 		<meta property="og:image:secure_url" content={socialImage} />
-		<meta property="og:image:type" content="image/png" />
-		<meta property="og:image:width" content="1200" />
-		<meta property="og:image:height" content="630" />
-		<meta property="og:image:alt" content={social.alt} />
+		{#if !articleCover}
+			<meta property="og:image:type" content="image/png" />
+			<meta property="og:image:width" content="1200" />
+			<meta property="og:image:height" content="630" />
+		{/if}
+		<meta property="og:image:alt" content={socialImageAlt} />
 		<meta name="twitter:card" content="summary_large_image" />
 		<meta name="twitter:title" content={socialTitle} />
 		<meta name="twitter:description" content={description} />
 		<meta name="twitter:image" content={socialImage} />
-		<meta name="twitter:image:alt" content={social.alt} />
+		<meta name="twitter:image:alt" content={socialImageAlt} />
 	{:else}
 		<meta name="robots" content="noindex, nofollow" />
 	{/if}

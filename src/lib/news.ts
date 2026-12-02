@@ -71,3 +71,10 @@ export function imageUrl(value: string) {
 		return null;
 	}
 }
+
+export function articleCoverUrl(
+	cover: string | null | undefined,
+	firstImage: string | null | undefined
+) {
+	return imageUrl(cover ?? '') ?? imageUrl(firstImage ?? '');
+}
