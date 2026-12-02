@@ -1,6 +1,12 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
-	import { articleBlockLabels, imageUrl, maxArticleBlocks, type ArticleBlock } from '$lib/news';
+	import { tick, untrack } from 'svelte';
+	import {
+		articleBlockLabels,
+		articleLinkUrl,
+		imageUrl,
+		maxArticleBlocks,
+		type ArticleBlock
+	} from '$lib/news';
 	import ArticleBlocks from './article-blocks.svelte';
 
 	let {
@@ -15,6 +21,14 @@
 	let uploadError = $state('');
 	let preview = $state(false);
 	let announcement = $state('');
+	let link = $state<{
+		id: number;
+		start: number;
+		end: number;
+		label: string;
+		address: string;
+		error: string;
+	} | null>(null);
 
 	const fieldClass =
 		'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900';
@@ -39,7 +53,72 @@
 
 	function remove(index: number) {
 		const [item] = items.splice(index, 1);
+		if (link?.id === item.id) link = null;
 		announcement = `${articleBlockLabels[item.block.type]} removed.`;
+	}
+
+	async function openLink(id: number) {
+		const paragraph = document.getElementById(`paragraph-${id}`);
+		if (!(paragraph instanceof HTMLTextAreaElement)) return;
+		let { selectionStart: start, selectionEnd: end } = paragraph;
+		const selected = paragraph.value.slice(start, end);
+		const label = selected.trim();
+		if (label) {
+			start += selected.length - selected.trimStart().length;
+			end -= selected.length - selected.trimEnd().length;
+		}
+		link = { id, start, end, label, address: '', error: '' };
+		await tick();
+		document.getElementById(`link-${label ? 'address' : 'label'}-${id}`)?.focus();
+	}
+
+	async function closeLink(cursor?: number) {
+		if (!link) return;
+		const id = link.id;
+		link = null;
+		await tick();
+		const paragraph = document.getElementById(`paragraph-${id}`);
+		if (!(paragraph instanceof HTMLTextAreaElement)) return;
+		paragraph.focus();
+		if (cursor !== undefined) paragraph.setSelectionRange(cursor, cursor);
+	}
+
+	function insertLink() {
+		if (!link) return;
+		const item = items.find(({ id }) => id === link?.id);
+		if (item?.block.type !== 'paragraph') return;
+		const label = link.label.trim();
+		const href = articleLinkUrl(link.address);
+		if (!label || /[\[\]\r\n]/.test(label)) {
+			link.error = 'Enter link text on one line without square brackets.';
+			return;
+		}
+		if (!href) {
+			link.error = 'Enter an address starting with /, #, https://, or http://.';
+			return;
+		}
+		const address = href.replaceAll('(', '%28').replaceAll(')', '%29');
+		const markup = `[${label}](${address})`;
+		const text = item.block.text.slice(0, link.start) + markup + item.block.text.slice(link.end);
+		if (text.length > 30_000) {
+			link.error = 'This link would make the paragraph longer than 30,000 characters.';
+			return;
+		}
+		item.block.text = text;
+		announcement = 'Link inserted.';
+		void closeLink(link.start + markup.length);
+	}
+
+	function handleLinkKey(event: KeyboardEvent) {
+		if (event.isComposing) return;
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			insertLink();
+		}
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			void closeLink();
+		}
 	}
 
 	async function upload(event: Event, id: number) {
@@ -163,10 +242,49 @@
 					</label>
 				</div>
 			{:else if block.type === 'paragraph'}
+				<button
+					type="button"
+					class="mb-1 rounded border border-indigo-200 bg-white px-3 py-1.5 text-sm font-semibold text-indigo-800 hover:bg-indigo-50"
+					aria-expanded={link?.id === item.id}
+					onclick={() => openLink(item.id)}>Insert link</button
+				>
+				{#if link?.id === item.id}
+					<div class="my-2 space-y-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
+						<label class="block text-sm font-medium" for="link-label-{item.id}">Link text</label>
+						<input
+							id="link-label-{item.id}"
+							class={fieldClass}
+							bind:value={link.label}
+							onkeydown={handleLinkKey}
+						/>
+						<label class="block text-sm font-medium" for="link-address-{item.id}">Link address</label>
+						<input
+							id="link-address-{item.id}"
+							class={fieldClass}
+							bind:value={link.address}
+							maxlength="2048"
+							placeholder="/arte-qr-gen or https://example.com"
+							onkeydown={handleLinkKey}
+						/>
+						{#if link.error}<p role="alert" class="text-sm text-red-800">{link.error}</p>{/if}
+						<div class="flex flex-wrap gap-2">
+							<button
+								type="button"
+								class="rounded bg-indigo-700 px-3 py-1.5 text-sm font-semibold text-white"
+								onclick={insertLink}>Add link</button
+							>
+							<button type="button" class="px-3 text-sm" onclick={() => closeLink()}>Cancel</button>
+						</div>
+					</div>
+				{/if}
 				<textarea
+					id="paragraph-{item.id}"
 					class={fieldClass}
 					aria-label="Paragraph text"
 					bind:value={block.text}
+					oninput={() => {
+						if (link?.id === item.id) link = null;
+					}}
 					rows="4"
 					maxlength="30000"
 				></textarea>

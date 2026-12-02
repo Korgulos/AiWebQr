@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { imageUrl, type ArticleBlock } from '$lib/news';
+	import { articleParagraphParts, imageUrl, type ArticleBlock } from '$lib/news';
 	let { blocks }: { blocks: ArticleBlock[] } = $props();
 </script>
 
@@ -10,7 +10,10 @@
 		{:else if block.type === 'subheading' && block.text}
 			<h3 class="mb-3 mt-6 text-xl font-semibold text-slate-900">{block.text}</h3>
 		{:else if block.type === 'paragraph' && block.text}
-			<p class="mb-5 whitespace-pre-line">{block.text}</p>
+			<p class="mb-5 whitespace-pre-line">{#each articleParagraphParts(block.text) as part}{#if part.href}<a
+						href={part.href}
+						class="font-medium text-indigo-700 underline underline-offset-4">{part.text}</a
+					>{:else}{part.text}{/if}{/each}</p>
 		{:else if block.type === 'image'}
 			{@const src = imageUrl(block.url)}
 			{#if src}
