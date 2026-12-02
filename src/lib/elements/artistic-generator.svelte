@@ -2,8 +2,9 @@
 	import { artisticExamples } from '$lib/artistic-examples';
 	import Nav from '$lib/elements/nav/nav.svelte';
 	import GifPicker from '$lib/elements/gif-picker.svelte';
-	import { generateArtisticImage } from '$lib/client/artistic-qr';
+	import { generateArtisticImage, prepareArtisticBackground } from '$lib/client/artistic-qr';
 	import { trackAnalytics } from '$lib/client/analytics';
+	import { maxGifBytes } from '$lib/gif-sources';
 	import { artisticContrast, defaultArtisticStyle, type ArtisticStyle } from '$lib/artistic-style';
 	import { onDestroy, untrack } from 'svelte';
 	import { authStore } from '$lib/stores/authStore';
@@ -53,11 +54,17 @@
 	let isImporting = $state(false);
 	let backgroundSource = $state<string | null>(null);
 	let uploadInput: HTMLInputElement | undefined = $state();
+	let destroyed = false;
 
-	function selectWebGif(image: string, source: string) {
+	function setBackground(image: string | null, animated = false, source: string | null = null) {
+		if (backgroundImage?.startsWith('blob:')) URL.revokeObjectURL(backgroundImage);
 		backgroundImage = image;
 		backgroundSource = source;
-		isAnimated = true;
+		isAnimated = animated;
+	}
+
+	function selectWebGif(image: string, source: string) {
+		setBackground(image, true, source);
 		error = '';
 		if (uploadInput) uploadInput.value = '';
 	}
@@ -70,15 +77,8 @@
 			const response = await fetch(example.background, { credentials: 'omit' });
 			if (!response.ok) throw new Error('Example unavailable');
 			const blob = await response.blob();
-			const image = await new Promise<string>((resolve, reject) => {
-				const reader = new FileReader();
-				reader.onload = () => resolve(String(reader.result));
-				reader.onerror = () => reject(new Error('Unable to read example'));
-				reader.readAsDataURL(blob);
-			});
-			backgroundImage = image;
-			backgroundSource = null;
-			isAnimated = example.animated;
+			if (destroyed) return;
+			setBackground(URL.createObjectURL(blob), example.animated);
 			if (!inputUrl.trim()) inputUrl = 'https://www.qr-gen-me.com/';
 			if (uploadInput) uploadInput.value = '';
 			document.getElementById('artistic-controls')?.scrollIntoView({ block: 'start' });
@@ -91,9 +91,7 @@
 	}
 
 	function clearBackground() {
-		backgroundImage = null;
-		backgroundSource = null;
-		isAnimated = false;
+		setBackground(null);
 		if (uploadInput) uploadInput.value = '';
 	}
 
@@ -109,7 +107,9 @@
 		qrImage = null;
 	});
 	onDestroy(() => {
+		destroyed = true;
 		if (qrImage) URL.revokeObjectURL(qrImage);
+		if (backgroundImage?.startsWith('blob:')) URL.revokeObjectURL(backgroundImage);
 	});
 
 	async function generateArtisticQR() {
@@ -146,35 +146,37 @@
 			status = '';
 		}
 	}
-	function handleBackgroundUpload(event: Event) {
-		const input = event.target as HTMLInputElement;
+	async function handleBackgroundUpload(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
-		backgroundSource = null;
+		if (!file || isLoading || isImporting) return;
 		error = '';
-		if (!file) {
-			backgroundImage = null;
-			isAnimated = false;
+		if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type)) {
+			error = 'Choose a PNG, JPEG, WebP or GIF image.';
+			clearBackground();
 			return;
 		}
-		if (
-			!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type) ||
-			file.size > 5 * 1024 * 1024
-		) {
-			error = 'Choose a PNG, JPEG, WebP or GIF image smaller than 5 MB.';
-			input.value = '';
-			backgroundImage = null;
+		if (file.type === 'image/gif') {
+			if (file.size > maxGifBytes) {
+				error = 'Choose a GIF smaller than 5 MB.';
+				clearBackground();
+			} else {
+				setBackground(URL.createObjectURL(file), true);
+			}
 			return;
 		}
-		isAnimated = file.type === 'image/gif';
-		const reader = new FileReader();
-		reader.onload = () => {
-			backgroundImage = String(reader.result);
-			qrImage = null;
-		};
-		reader.onerror = () => {
-			error = 'Unable to read this image.';
-		};
-		reader.readAsDataURL(file);
+		isImporting = true;
+		status = 'Preparing your background image…';
+		try {
+			const image = await prepareArtisticBackground(file);
+			if (!destroyed) setBackground(URL.createObjectURL(image));
+		} catch {
+			clearBackground();
+			error = 'Unable to prepare this image. Try another PNG, JPEG or WebP.';
+		} finally {
+			isImporting = false;
+			status = '';
+		}
 	}
 	function downloadQR() {
 		if (!qrImage) return;
@@ -349,7 +351,7 @@
 					}}
 				/>
 
-				{#if isLoading}<p role="status" aria-live="polite" class="text-sm text-indigo-700">
+				{#if status}<p role="status" aria-live="polite" class="text-sm text-indigo-700">
 						{status}
 					</p>{/if}
 				{#if error}
@@ -477,8 +479,8 @@
 						Create a QR code with a GIF background
 					</h2>
 					<p class="mt-2 leading-7 text-slate-600">
-						Upload a PNG, JPEG, WebP or GIF up to 5 MB. Animated GIF backgrounds produce an animated
-						QR code.
+						Choose a PNG, JPEG or WebP. Large images are resized in your browser. Use a GIF up to
+						5 MB for an animated QR code.
 					</p>
 				</article>
 				<article class="rounded-2xl border border-slate-200 bg-white p-6">
@@ -637,9 +639,9 @@
 						<summary class="cursor-pointer font-semibold">Which background files can I use?</summary
 						>
 						<p class="mt-3 leading-7 text-slate-600">
-							Upload PNG, JPEG, WebP or GIF files up to 5 MB, use a direct GIF link, or choose a
-							GIPHY result. Backgrounds are cropped to a square, so keep the subject near the
-							center. Only GIF uploads produce animated output.
+							Use a PNG, JPEG or WebP for a still background. Large images are resized in your
+							browser. For animation, choose a GIF up to 5 MB, paste a direct GIF link, or pick a
+							GIPHY result. Backgrounds are cropped to a square, so keep the subject near the center.
 						</p>
 					</details>
 					<details class="py-4">

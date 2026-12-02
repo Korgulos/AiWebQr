@@ -2,12 +2,15 @@
 import qrcode from 'qrcode-generator';
 import { parseGIF, decompressFrame } from 'gifuct-js';
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
-import type { ArtisticRequest } from './artistic-qr';
+import type { ArtisticRequest, ArtisticWorkerRequest } from './artistic-qr';
 import { defaultArtisticStyle, type ArtisticStyle } from '../artistic-style';
+import { maxGifBytes } from '../gif-sources';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const MAX_PIXELS = 4_000_000;
 const MAX_FRAMES = 180;
+const MAX_IMAGE_EDGE = 2000;
+const IMAGE_COMPRESSION_THRESHOLD = 5 * 1024 * 1024;
 
 function canvas(width: number, height: number) {
 	const surface = new OffscreenCanvas(width, height);
@@ -19,6 +22,22 @@ function canvas(width: number, height: number) {
 function checkSize(width: number, height: number) {
 	if (!width || !height || width * height > MAX_PIXELS)
 		throw new Error('Background is too large. Resize it to at most 4 megapixels.');
+}
+
+async function prepareBackground(file: File) {
+	const image = await createImageBitmap(file);
+	try {
+		const ratio = Math.min(1, MAX_IMAGE_EDGE / Math.max(image.width, image.height));
+		if (ratio === 1 && file.size <= IMAGE_COMPRESSION_THRESHOLD) return file;
+		const width = Math.max(1, Math.round(image.width * ratio));
+		const height = Math.max(1, Math.round(image.height * ratio));
+		const { surface, context } = canvas(width, height);
+		context.imageSmoothingQuality = 'high';
+		context.drawImage(image, 0, 0, width, height);
+		return surface.convertToBlob({ type: 'image/webp', quality: 0.9 });
+	} finally {
+		image.close();
+	}
 }
 
 function renderer(text: string, scale: number, dotSize: number, style: ArtisticStyle) {
@@ -178,7 +197,6 @@ async function generate(request: ArtisticRequest) {
 	if (!request.background) return render.draw().convertToBlob({ type: 'image/png' });
 	const response = await fetch(request.background);
 	const blob = await response.blob();
-	if (blob.size > 5 * 1024 * 1024) throw new Error('Use a background smaller than 5 MB.');
 	if (!request.animated) {
 		const image = await createImageBitmap(blob);
 		try {
@@ -188,6 +206,7 @@ async function generate(request: ArtisticRequest) {
 			image.close();
 		}
 	}
+	if (blob.size > maxGifBytes) throw new Error('Choose a GIF smaller than 5 MB.');
 	const parsed = parseGIF(await blob.arrayBuffer());
 	const { width, height } = parsed.lsd;
 	checkSize(width, height);
@@ -262,9 +281,11 @@ async function generate(request: ArtisticRequest) {
 	return new Blob([new Uint8Array(encoder.bytes())], { type: 'image/gif' });
 }
 
-scope.onmessage = async ({ data }: MessageEvent<ArtisticRequest>) => {
+scope.onmessage = async ({ data }: MessageEvent<ArtisticWorkerRequest>) => {
 	try {
-		scope.postMessage({ blob: await generate(data) });
+		const blob =
+			'backgroundFile' in data ? await prepareBackground(data.backgroundFile) : await generate(data);
+		scope.postMessage({ blob });
 	} catch (error) {
 		scope.postMessage({
 			error: error instanceof Error ? error.message : 'Unable to generate this QR code.'

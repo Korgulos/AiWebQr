@@ -7,11 +7,23 @@ export type ArtisticRequest = {
 	style?: ArtisticStyle;
 	animated: boolean;
 };
+export type ArtisticWorkerRequest = ArtisticRequest | { backgroundFile: File };
 
-/** Keep decoding and GIF encoding off the UI thread; terminate stalled work. */
 export function generateArtisticImage(
 	request: ArtisticRequest,
 	progress: (message: string) => void
+): Promise<Blob> {
+	return runArtisticWorker(request, progress);
+}
+
+export function prepareArtisticBackground(file: File): Promise<Blob> {
+	return runArtisticWorker({ backgroundFile: file });
+}
+
+/** Keep image processing off the UI thread and terminate stalled work. */
+function runArtisticWorker(
+	request: ArtisticWorkerRequest,
+	progress?: (message: string) => void
 ): Promise<Blob> {
 	return new Promise((resolve, reject) => {
 		const worker = new Worker(new URL('./artistic-qr.worker.ts', import.meta.url), {
@@ -27,7 +39,7 @@ export function generateArtisticImage(
 		};
 		worker.onmessage = ({ data }) => {
 			if (data.progress) {
-				progress(data.progress);
+				progress?.(data.progress);
 				return;
 			}
 			finish();

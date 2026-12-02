@@ -14,9 +14,9 @@ Customize body and eye shapes, independent eye colors, linear/radial gradients, 
 
 ### Artistic QR codes
 
-`/arte-qr-gen` combines QR content with static images or animated GIF backgrounds and exports PNG or GIF. A bundled JavaScript Web Worker uses qrcode-generator, gifuct-js and gifenc; generation does not download Python, packages from PyPI or runtime files from a CDN. Processing requires a current browser with OffscreenCanvas and createImageBitmap support. GIF frame timing and loop counts are retained, including disposal handling. Generation has a 60-second timeout; backgrounds are limited to 4 megapixels and animations to 180 frames / 100 million source pixels across frames. These limits produce a visible error rather than unbounded processing.
+`/arte-qr-gen` combines QR content with static images or animated GIF backgrounds and exports PNG or GIF. A bundled JavaScript Web Worker uses qrcode-generator, gifuct-js and gifenc; generation does not download Python, packages from PyPI or runtime files from a CDN. Processing requires a current browser with OffscreenCanvas and createImageBitmap support. GIF frame timing and loop counts are retained, including disposal handling. Generation has a 60-second timeout. GIF backgrounds are limited to 4 megapixels per frame, 180 frames and 100 million source pixels across frames.
 
-Background uploads and direct HTTPS GIF imports are limited to 5 MB. Remote sources must permit cross-origin fetching. Optional GIPHY search requires `PUBLIC_GIPHY_API_KEY`; direct GIF imports work without it. Images are center-cropped to a square, and GIF frame durations and loop counts are preserved. Provider search results do not imply a content license.
+The browser resizes still backgrounds to a maximum of 2,000 pixels on the longest side and recompresses large files before generation. Local GIF files and direct HTTPS GIF imports are limited to 5 MB. Remote sources must permit cross-origin fetching. Optional GIPHY search requires `PUBLIC_GIPHY_API_KEY`; direct GIF imports work without it. Images are center-cropped to a square, and GIF frame durations and loop counts are preserved. Provider search results do not imply a content license.
 
 ### Campaigns and saved designs
 

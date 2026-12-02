@@ -1,4 +1,4 @@
-const maxGifBytes = 5 * 1024 * 1024;
+export const maxGifBytes = 5 * 1024 * 1024;
 
 export function parseGifLink(value: string): { url: URL; giphyId: string | null } {
 	let url: URL;
