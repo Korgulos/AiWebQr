@@ -5,6 +5,11 @@
 		articleLinkUrl,
 		imageUrl,
 		maxArticleBlocks,
+		maxArticleListItemLength,
+		maxArticleListItems,
+		maxArticleTableCellLength,
+		maxArticleTableColumns,
+		maxArticleTableRows,
 		type ArticleBlock,
 		type ArticleCover
 	} from '$lib/news';
@@ -14,11 +19,14 @@
 		initialBlocks,
 		initialCover,
 		uploading = $bindable(false)
-	}: { initialBlocks: ArticleBlock[]; initialCover: ArticleCover | null; uploading?: boolean } =
-		$props();
+	}: {
+		initialBlocks: ArticleBlock[];
+		initialCover: ArticleCover | null;
+		uploading?: boolean;
+	} = $props();
 	let nextId = 0;
 	let items = $state(
-		untrack(() => initialBlocks.map((block) => ({ id: nextId++, block: { ...block } })))
+		untrack(() => initialBlocks.map((block) => ({ id: nextId++, block: copyBlock(block) })))
 	);
 	let coverChoice = $state(
 		untrack(() => {
@@ -47,7 +55,17 @@
 
 	const fieldClass =
 		'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900';
-	const types = Object.keys(articleBlockLabels) as ArticleBlock['type'][];
+	const addButtonClass =
+		'rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50';
+	const removeButtonClass =
+		'rounded px-2 py-1 text-sm text-red-700 hover:bg-red-100 disabled:text-slate-400';
+	const blockLabels = {
+		...articleBlockLabels,
+		heading: 'Section heading (H2)',
+		subheading: 'Subheading (H3)',
+		paragraph: 'Paragraph (P)'
+	};
+	const types = Object.keys(blockLabels) as ArticleBlock['type'][];
 	const blocks = $derived(items.map(({ block }) => block));
 	const firstImage = $derived(
 		items.find(({ block }) => block.type === 'image' && imageUrl(block.url))?.block
@@ -66,11 +84,30 @@
 			: imageUrl(coverAddress)
 	);
 
+	function copyBlock(block: ArticleBlock): ArticleBlock {
+		if (block.type === 'list') return { ...block, items: [...block.items] };
+		if (block.type === 'table') {
+			return { ...block, headers: [...block.headers], rows: block.rows.map((row) => [...row]) };
+		}
+		return { ...block };
+	}
+
+	function emptyBlock(type: ArticleBlock['type']): ArticleBlock {
+		switch (type) {
+			case 'image':
+				return { type, url: '', alt: '', caption: '' };
+			case 'list':
+				return { type, ordered: false, items: [''] };
+			case 'table':
+				return { type, headers: [''], rows: [['']] };
+			default:
+				return { type, text: '' };
+		}
+	}
+
 	function add(type: ArticleBlock['type']) {
 		if (items.length >= maxArticleBlocks) return;
-		const block: ArticleBlock =
-			type === 'image' ? { type, url: '', alt: '', caption: '' } : { type, text: '' };
-		items.push({ id: nextId++, block });
+		items.push({ id: nextId++, block: emptyBlock(type) });
 		announcement = `${articleBlockLabels[type]} added.`;
 	}
 
@@ -271,10 +308,10 @@
 		<div
 			class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4"
 			role="group"
-			aria-label={articleBlockLabels[block.type] + ' ' + (index + 1)}
+			aria-label={blockLabels[block.type] + ' ' + (index + 1)}
 		>
 			<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-				<span class="font-semibold text-slate-900">{articleBlockLabels[block.type]}</span>
+				<span class="font-semibold text-slate-900">{blockLabels[block.type]}</span>
 				<div class="flex flex-wrap gap-2 text-sm">
 					<button
 						type="button"
@@ -345,6 +382,118 @@
 						<input class={fieldClass} bind:value={block.caption} maxlength="500" />
 					</label>
 				</div>
+			{:else if block.type === 'list'}
+				<div class="space-y-3">
+					<label class="block w-fit text-sm font-medium">
+						List style
+						<select class={fieldClass} bind:value={block.ordered}>
+							<option value={false}>Bulleted</option>
+							<option value={true}>Numbered</option>
+						</select>
+					</label>
+					{#each block.items.keys() as itemIndex}
+						<div class="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+							<label class="min-w-0 grow text-sm font-medium">
+								Item {itemIndex + 1}
+								<input
+									class={fieldClass}
+									bind:value={block.items[itemIndex]}
+									maxlength={maxArticleListItemLength}
+								/>
+							</label>
+							<button
+								type="button"
+								class={removeButtonClass}
+								aria-label="Remove item {itemIndex + 1}"
+								disabled={block.items.length <= 1}
+								onclick={() => block.items.splice(itemIndex, 1)}>Remove item</button
+							>
+						</div>
+					{/each}
+					<button
+						type="button"
+						class={addButtonClass}
+						disabled={block.items.length >= maxArticleListItems}
+						onclick={() => block.items.push('')}>Add item</button
+					>
+				</div>
+			{:else if block.type === 'table'}
+				<div class="space-y-3">
+					<div class="overflow-x-auto">
+						<table class="w-full border-separate border-spacing-2 text-left text-sm">
+							<caption class="sr-only">Edit table headers and cells</caption>
+							<thead>
+								<tr>
+									{#each block.headers.keys() as columnIndex}
+										<th scope="col" class="min-w-40 align-top">
+											<label class="block font-medium">
+												Header {columnIndex + 1}
+												<input
+													class={fieldClass}
+													bind:value={block.headers[columnIndex]}
+													maxlength={maxArticleTableCellLength}
+												/>
+											</label>
+											<button
+												type="button"
+												class={removeButtonClass}
+												aria-label="Remove column {columnIndex + 1}"
+												disabled={block.headers.length <= 1}
+												onclick={() => {
+													block.headers.splice(columnIndex, 1);
+													for (const row of block.rows) row.splice(columnIndex, 1);
+												}}>Remove column</button
+											>
+										</th>
+									{/each}
+									<th scope="col" class="sr-only">Row actions</th>
+								</tr>
+							</thead>
+							<tbody>
+								{#each block.rows as row, rowIndex}
+									<tr>
+										{#each row.keys() as columnIndex}
+											<td>
+												<input
+													class={fieldClass}
+													aria-label="Row {rowIndex + 1}, column {columnIndex + 1}"
+													bind:value={row[columnIndex]}
+													maxlength={maxArticleTableCellLength}
+												/>
+											</td>
+										{/each}
+										<td class="whitespace-nowrap">
+											<button
+												type="button"
+												class={removeButtonClass}
+												aria-label="Remove row {rowIndex + 1}"
+												disabled={block.rows.length <= 1}
+												onclick={() => block.rows.splice(rowIndex, 1)}>Remove row</button
+											>
+										</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+					<div class="flex flex-wrap gap-2">
+						<button
+							type="button"
+							class={addButtonClass}
+							disabled={block.rows.length >= maxArticleTableRows}
+							onclick={() => block.rows.push(block.headers.map(() => ''))}>Add row</button
+						>
+						<button
+							type="button"
+							class={addButtonClass}
+							disabled={block.headers.length >= maxArticleTableColumns}
+							onclick={() => {
+								block.headers.push('');
+								for (const row of block.rows) row.push('');
+							}}>Add column</button
+						>
+					</div>
+				</div>
 			{:else if block.type === 'paragraph'}
 				<button
 					type="button"
@@ -384,7 +533,7 @@
 				<textarea
 					id="paragraph-{item.id}"
 					class={fieldClass}
-					aria-label="Paragraph text"
+					aria-label="Paragraph (P) text"
 					bind:value={block.text}
 					oninput={() => {
 						if (link?.id === item.id) link = null;
@@ -395,7 +544,7 @@
 			{:else}
 				<input
 					class={fieldClass}
-					aria-label={articleBlockLabels[block.type] + ' text'}
+					aria-label={blockLabels[block.type] + ' text'}
 					bind:value={block.text}
 					maxlength="300"
 				/>
@@ -408,15 +557,15 @@
 				type="button"
 				onclick={() => add(type)}
 				disabled={items.length >= maxArticleBlocks}
-				class="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
-				>Add {articleBlockLabels[type].toLowerCase()}</button
+				class={addButtonClass}
+				>Add {blockLabels[type][0].toLowerCase() + blockLabels[type].slice(1)}</button
 			>
 		{/each}
 	</div>
 	{#if preview}
 		<section aria-label="Content preview" class="rounded-xl border border-indigo-200 bg-white p-5">
 			<p class="mb-3 text-sm font-semibold text-indigo-800">Content preview</p>
-			<ArticleBlocks {blocks} />
+			<ArticleBlocks {blocks} showContents />
 		</section>
 	{/if}
 </section>

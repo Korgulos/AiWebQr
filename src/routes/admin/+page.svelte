@@ -133,7 +133,7 @@
 							{/if}
 						</div>
 						<label class="block font-medium"
-							>Title
+							>Article title (H1)
 							<input
 								class={fieldClass}
 								name="title"

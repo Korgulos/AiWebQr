@@ -4,6 +4,11 @@ import {
 	imageUrl,
 	maxArticleBlockData,
 	maxArticleBlocks,
+	maxArticleListItems,
+	maxArticleListItemLength,
+	maxArticleTableColumns,
+	maxArticleTableRows,
+	maxArticleTableCellLength,
 	type ArticleBlock,
 	type ArticleCover
 } from '$lib/news';
@@ -103,6 +108,48 @@ export function parseArticleBlocks(raw: FormDataEntryValue | null, publish: bool
 				alt: value.alt.trim(),
 				caption: value.caption.trim()
 			});
+		} else if (value.type === 'list') {
+			if (
+				typeof value.ordered !== 'boolean' ||
+				!Array.isArray(value.items) ||
+				value.items.length > maxArticleListItems
+			)
+				return null;
+			if (
+				value.items.some(
+					(item: unknown) => typeof item !== 'string' || item.length > maxArticleListItemLength
+				)
+			)
+				return null;
+			const items = value.items.map((item: string) => item.trim());
+			if (publish && (!items.length || items.some((item: string) => !item))) return null;
+			blocks.push({ type: 'list', ordered: value.ordered, items });
+		} else if (value.type === 'table') {
+			if (!Array.isArray(value.headers) || !Array.isArray(value.rows)) return null;
+			if (value.headers.length > maxArticleTableColumns || value.rows.length > maxArticleTableRows)
+				return null;
+			if (
+				value.headers.some(
+					(header: unknown) =>
+						typeof header !== 'string' || header.length > maxArticleTableCellLength
+				)
+			)
+				return null;
+			for (const row of value.rows) {
+				if (
+					!Array.isArray(row) ||
+					row.length !== value.headers.length ||
+					row.some(
+						(cell: unknown) => typeof cell !== 'string' || cell.length > maxArticleTableCellLength
+					)
+				)
+					return null;
+			}
+			const headers = value.headers.map((header: string) => header.trim());
+			const rows = value.rows.map((row: string[]) => row.map((cell) => cell.trim()));
+			if (publish && (!headers.length || headers.some((header: string) => !header) || !rows.length))
+				return null;
+			blocks.push({ type: 'table', headers, rows });
 		} else {
 			if (
 				!['heading', 'subheading', 'paragraph'].includes(value.type) ||

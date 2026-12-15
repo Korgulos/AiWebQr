@@ -16,17 +16,29 @@ export const articleBlockLabels = {
 	heading: 'Section heading',
 	subheading: 'Subheading',
 	paragraph: 'Paragraph',
-	image: 'Image'
+	image: 'Image',
+	list: 'List',
+	table: 'Table'
 } as const;
+
+export type ArticleListBlock = { type: 'list'; ordered: boolean; items: string[] };
+export type ArticleTableBlock = { type: 'table'; headers: string[]; rows: string[][] };
 
 export type ArticleBlock =
 	| { type: 'heading' | 'subheading' | 'paragraph'; text: string }
-	| { type: 'image'; url: string; alt: string; caption: string };
+	| { type: 'image'; url: string; alt: string; caption: string }
+	| ArticleListBlock
+	| ArticleTableBlock;
 
 export type ArticleCover = { source: 'article' | 'custom'; url: string };
 
 export const maxArticleBlocks = 80;
 export const maxArticleBlockData = 200_000;
+export const maxArticleListItems = 50;
+export const maxArticleListItemLength = 1000;
+export const maxArticleTableColumns = 12;
+export const maxArticleTableRows = 50;
+export const maxArticleTableCellLength = 500;
 
 export function articleLinkUrl(value: string) {
 	const address = value.trim();
