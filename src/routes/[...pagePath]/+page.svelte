@@ -3,6 +3,7 @@
 	import Nav from '$lib/elements/nav/nav.svelte';
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
+	let navHeight = $state(81);
 	const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
 	const hasContents = $derived(
 		data.post.blocks.some(
@@ -13,8 +14,10 @@
 </script>
 
 <svelte:head><title>{data.post.title} | QR Gen Me</title></svelte:head>
-<Nav />
-<main class="bg-white text-slate-900">
+<div class="sticky top-0 z-40" bind:offsetHeight={navHeight}>
+	<Nav />
+</div>
+<main class="bg-white text-slate-900" style:--article-nav-height={`${navHeight}px`}>
 	<article
 		class={hasContents
 			? 'mx-auto max-w-6xl px-5 py-12 sm:py-20'

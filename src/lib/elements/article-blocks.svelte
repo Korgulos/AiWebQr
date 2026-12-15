@@ -5,7 +5,6 @@
 		kind: 'heading';
 		level: 2 | 3;
 		id: string;
-		number: string;
 		text: string;
 	};
 
@@ -30,13 +29,11 @@
 
 	type TocChild = {
 		id: string;
-		number: string;
 		text: string;
 	};
 
 	type TocSection = {
 		id: string;
-		number: string;
 		text: string;
 		children: TocChild[];
 	};
@@ -72,45 +69,31 @@
 		return candidate;
 	}
 
-	function formatHeadingNumber(number: string): string {
-		return number.includes('.') ? number : `${number}.`;
-	}
-
 	const outline = $derived.by(() => {
 		const usedIds = new Set<string>();
 		const entries: BlockEntry[] = [];
 		const toc: TocSection[] = [];
-		let topCounter = 0;
-		let subCounter = 0;
 		let currentSection: TocSection | null = null;
 
 		for (const block of blocks) {
 			if (block.type === 'heading') {
 				const text = block.text.trim();
 				if (!text) continue;
-				topCounter += 1;
-				subCounter = 0;
-				const number = formatHeadingNumber(String(topCounter));
 				const id = uniqueFragment(text, usedIds);
-				currentSection = { id, number, text, children: [] };
+				currentSection = { id, text, children: [] };
 				toc.push(currentSection);
-				entries.push({ kind: 'heading', level: 2, id, number, text });
+				entries.push({ kind: 'heading', level: 2, id, text });
 			} else if (block.type === 'subheading') {
 				const text = block.text.trim();
 				if (!text) continue;
 				const id = uniqueFragment(text, usedIds);
 				if (currentSection) {
-					subCounter += 1;
-					const number = formatHeadingNumber(`${topCounter}.${subCounter}`);
-					currentSection.children.push({ id, number, text });
-					entries.push({ kind: 'heading', level: 3, id, number, text });
+					currentSection.children.push({ id, text });
 				} else {
 					// Preserve legacy H3s appearing before any H2 as top-level contents entries.
-					topCounter += 1;
-					const number = formatHeadingNumber(String(topCounter));
-					toc.push({ id, number, text, children: [] });
-					entries.push({ kind: 'heading', level: 3, id, number, text });
+					toc.push({ id, text, children: [] });
 				}
+				entries.push({ kind: 'heading', level: 3, id, text });
 			} else if (block.type === 'paragraph') {
 				if (!block.text) continue;
 				entries.push({ kind: 'paragraph', text: block.text });
@@ -162,20 +145,16 @@
 				{#if entry.level === 2}
 					<h2
 						id={entry.id}
-						class="mb-4 mt-10 scroll-mt-8 text-2xl font-bold tracking-tight text-slate-900 first:mt-0"
+						class="mb-4 mt-10 scroll-mt-[calc(var(--article-nav-height,0px)+2rem)] text-2xl font-bold tracking-tight text-slate-900 first:mt-0"
 					>
-						<span class="mr-1 tabular-nums text-indigo-700">{entry.number}</span>{' '}<span
-							>{entry.text}</span
-						>
+						{entry.text}
 					</h2>
 				{:else}
 					<h3
 						id={entry.id}
-						class="mb-3 mt-7 scroll-mt-8 text-xl font-semibold tracking-tight text-slate-900 first:mt-0"
+						class="mb-3 mt-7 scroll-mt-[calc(var(--article-nav-height,0px)+2rem)] text-xl font-semibold tracking-tight text-slate-900 first:mt-0"
 					>
-						<span class="mr-1 tabular-nums text-indigo-700">{entry.number}</span>{' '}<span
-							>{entry.text}</span
-						>
+						{entry.text}
 					</h3>
 				{/if}
 			{:else if entry.kind === 'paragraph'}
@@ -255,10 +234,10 @@
 
 {#if showContents && outline.toc.length > 0}
 	<div class="lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)] lg:items-start lg:gap-12">
-		<aside class="mb-8 lg:sticky lg:top-8 lg:mb-0">
+		<aside class="mb-8 lg:sticky lg:top-[calc(var(--article-nav-height,0px)+2rem)] lg:mb-0">
 			<nav
 				aria-labelledby="article-contents-heading"
-				class="rounded-2xl border border-slate-200 bg-slate-50 p-5 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto"
+				class="rounded-2xl border border-slate-200 bg-slate-50 p-5 lg:max-h-[calc(100dvh-var(--article-nav-height,0px)-4rem)] lg:overflow-y-auto"
 			>
 				<p
 					id="article-contents-heading"
@@ -266,36 +245,32 @@
 				>
 					Contents
 				</p>
-				<ol class="mt-3 list-none space-y-1.5 pl-0 text-sm leading-6">
+				<ul class="mt-3 list-none space-y-1.5 pl-0 text-sm leading-6">
 					{#each outline.toc as section (section.id)}
 						<li>
 							<a
 								href={'#' + section.id}
-								class="flex items-baseline gap-2 rounded-lg px-2 py-1.5 font-medium text-slate-800 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
+								class="block rounded-lg px-2 py-1.5 font-medium text-slate-800 transition-colors [overflow-wrap:anywhere] hover:bg-indigo-50 hover:text-indigo-600"
 							>
-								<span class="shrink-0 font-semibold tabular-nums text-indigo-700"
-									>{section.number}</span
-								>{' '}<span class="min-w-0 [overflow-wrap:anywhere]">{section.text}</span>
+								{section.text}
 							</a>
 							{#if section.children.length > 0}
-								<ol class="ml-3 mt-1 list-none space-y-1 border-l border-slate-200 pl-3">
+								<ul class="ml-3 mt-1 list-none space-y-1 border-l border-slate-200 pl-3">
 									{#each section.children as child (child.id)}
 										<li>
 											<a
 												href={'#' + child.id}
-												class="flex items-baseline gap-2 rounded-lg px-2 py-1 text-slate-600 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
+												class="block rounded-lg px-2 py-1 text-slate-600 transition-colors [overflow-wrap:anywhere] hover:bg-indigo-50 hover:text-indigo-600"
 											>
-												<span class="shrink-0 text-xs font-semibold tabular-nums text-indigo-600"
-													>{child.number}</span
-											>{' '}<span class="min-w-0 [overflow-wrap:anywhere]">{child.text}</span>
+												{child.text}
 											</a>
 										</li>
 									{/each}
-								</ol>
+								</ul>
 							{/if}
 						</li>
 					{/each}
-				</ol>
+				</ul>
 			</nav>
 		</aside>
 		<div class="min-w-0 max-w-3xl">
