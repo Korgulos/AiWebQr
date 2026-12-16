@@ -66,15 +66,19 @@ try {
 			const csv =
 				'\uFEFFtitle,url,description\r\n"First, QR",https://example.org,"Line one\r\nLine ""two"""\r\nUnsafe,javascript:alert(1),\r\nSecond,https://example.com,';
 			const id = '651928d8-0c0a-4255-9119-49723eb8d4f6';
-			const request = (mode, user = { user_id: 7 }, folder = '') => {
-				const url = new URL('https://qr.test/api/campaigns/import?mode=' + mode + folder);
+			const folderId = '751928d8-0c0a-4255-9119-49723eb8d4f6';
+			const foreignFolderRequestId = '851928d8-0c0a-4255-9119-49723eb8d4f6';
+			const request = (mode, user = { user_id: 7 }, folder = null, body = csv, requestId = id) => {
+				const url = new URL('https://qr.test/api/campaigns/import');
+				url.searchParams.set('mode', mode);
+				if (folder) url.searchParams.set('folder', folder);
 				return {
 					url,
 					locals: { user },
 					request: new Request(url, {
 						method: 'POST',
-						body: csv,
-						headers: { 'Idempotency-Key': id }
+						body,
+						headers: { 'Idempotency-Key': requestId }
 					})
 				};
 			};
@@ -86,23 +90,57 @@ try {
 			);
 			assert.equal(preview.rows[0].description, 'Line one\r\nLine "two"');
 			assert.ok(preview.rows[1].error);
-			const oversized = request('preview');
-			oversized.request = new Request(oversized.url, {
-				method: 'POST',
-				body: 'title,url\nLong,https://example.org/' + 'é'.repeat(170)
-			});
+			const wrongColumns = await (
+				await importer.POST(
+					request('preview', undefined, null, 'title,url\nBroken,https://example.org,extra')
+				)
+			).json();
+			assert.match(wrongColumns.rows[0].error, /number of columns/);
+			const malformedQuotes = await (
+				await importer.POST(
+					request('preview', undefined, null, 'title,url\nBroken,"https://example.org')
+				)
+			).json();
+			assert.match(malformedQuotes.rows[0].error, /CSV quotes/);
+			assert.equal(
+				(
+					await importer.POST(
+						request(
+							'preview',
+							undefined,
+							null,
+							'title,url,url\nDuplicate,https://example.org,https://example.com'
+						)
+					)
+				).status,
+				400
+			);
+			const oversized = request(
+				'preview',
+				undefined,
+				null,
+				'title,url\nLong,https://example.org/' + 'é'.repeat(170)
+			);
 			const lengthPreview = await (await importer.POST(oversized)).json();
 			assert.match(lengthPreview.rows[0].error, /1,024 characters/);
 
-			let receipt;
+			const receipts = new Map();
+			let subscription = false;
+			let active = 2;
+			let ownedFolder = null;
 			let writes = 0;
 			const calls = [];
 			db.getClient = async () => ({
 				async query(sql, params) {
 					calls.push(sql);
-					if (sql.startsWith('SELECT subscription')) return { rows: [{ subscription: false }] };
-					if (sql.startsWith('SELECT request_hash')) return { rows: receipt ? [receipt] : [] };
-					if (sql.startsWith('SELECT count')) return { rows: [{ active: 2 }] };
+					if (sql.startsWith('SELECT subscription')) return { rows: [{ subscription }] };
+					if (sql.startsWith('SELECT request_hash'))
+						return { rows: receipts.has(params[1]) ? [receipts.get(params[1])] : [] };
+					if (sql.startsWith('SELECT 1 FROM campaign_folders')) {
+						assert.equal(params[0], 7);
+						return { rows: params[1] === ownedFolder ? [{ '?column?': 1 }] : [] };
+					}
+					if (sql.startsWith('SELECT count')) return { rows: [{ active }] };
 					if (sql.startsWith('INSERT INTO backlinks')) {
 						assert.deepEqual(params.slice(0, 2), [7, 'https://example.org/']);
 						return { rows: [{ backlink_id: 23 }] };
@@ -115,16 +153,13 @@ try {
 						return { rows: [{ public_id: id }] };
 					}
 					if (sql.startsWith('INSERT INTO campaign_csv_imports')) {
-						receipt = { request_hash: params[2], result: JSON.parse(params[3]) };
+						receipts.set(params[1], { request_hash: params[2], result: JSON.parse(params[3]) });
 					}
 					return { rows: [] };
 				},
 				release() {}
 			});
-			assert.equal(
-				(await importer.POST(request('create', undefined, '&folder=' + id))).status,
-				403
-			);
+			assert.equal((await importer.POST(request('create', undefined, folderId))).status, 403);
 			assert.equal(calls.at(-1), 'ROLLBACK');
 			const result = await (await importer.POST(request('create'))).json();
 			assert.equal(result.created, 1);
@@ -134,6 +169,32 @@ try {
 			assert.equal(calls.at(-1), 'COMMIT');
 			assert.deepEqual(await (await importer.POST(request('create'))).json(), result);
 			assert.equal(writes, 1);
+			assert.equal(
+				(
+					await importer.POST(
+						request('create', undefined, null, csv.replace('First, QR', 'Changed, QR'))
+					)
+				).status,
+				409
+			);
+			assert.equal(writes, 1);
+
+			subscription = true;
+			active = 0;
+			assert.equal(
+				(await importer.POST(request('create', undefined, folderId, csv, foreignFolderRequestId)))
+					.status,
+				404
+			);
+			assert.equal(calls.at(-1), 'ROLLBACK');
+			ownedFolder = folderId;
+			const proResult = await (
+				await importer.POST(
+					request('create', undefined, folderId, 'title,url\nPro,https://example.org', folderId)
+				)
+			).json();
+			assert.equal(proResult.created, 1);
+			assert.ok(calls.some((sql) => sql.startsWith('SELECT 1 FROM campaign_folders')));
 			db.getClient = fail;
 		}
 	);
