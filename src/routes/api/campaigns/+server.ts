@@ -5,7 +5,12 @@ import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
 import type { Campaign } from '$lib/server/db';
 import { validPublicId, publicCampaign } from '$lib/server/public-ids';
-import { randomBytes } from 'node:crypto';
+import {
+	campaignDestination,
+	insertCampaign,
+	insertCampaignBacklink,
+	validCampaignDetails
+} from '$lib/server/campaign-write';
 import { prepareCampaign } from '$lib/campaign-purposes';
 import {
 	campaignLimitMessage,
@@ -93,13 +98,7 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
 		);
 	}
 
-	if (
-		typeof title !== 'string' ||
-		typeof description !== 'string' ||
-		!title.trim() ||
-		title.length > 200 ||
-		description.length > 5000
-	) {
+	if (!validCampaignDetails(title, description)) {
 		return json({ error: 'Missing required fields' }, { status: 400 });
 	}
 
@@ -123,28 +122,17 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
 	)
 		return json({ error: 'Invalid uploaded files' }, { status: 400 });
 
-	let destination: URL;
+	let destination: string;
 	try {
-		destination = new URL(prepared.destination || url.origin);
-		if (
-			!['https:', 'http:'].includes(destination.protocol) ||
-			destination.username ||
-			destination.password
-		)
-			throw new Error();
-		if (destination.origin === url.origin && destination.pathname === '/api/campaigns/redirect')
-			throw new Error();
-	} catch {
+		destination = campaignDestination(prepared.destination, url.origin);
+	} catch (error) {
 		return json(
-			{ error: 'Enter a valid destination URL beginning with https:// or http://' },
+			{ error: error instanceof Error ? error.message : 'Invalid campaign destination' },
 			{ status: 400 }
 		);
 	}
 
 	try {
-		// Create a unique slug for the backlink
-		let slug = randomBytes(18).toString('base64url');
-
 		// Start a transaction
 		const client = await db.getClient();
 		try {
@@ -162,7 +150,6 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
 				}
 				existing = owned.rows[0];
 				editId = owned.rows[0].campaign_id;
-				slug = existing!.slug;
 			}
 
 			if (
@@ -199,15 +186,9 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
 				}
 			}
 
-			const backlinkId =
-				existing?.backlink_id ||
-				(
-					await client.query(
-						'INSERT INTO backlinks(user_id,destination_url,slug) VALUES($1,$2,$3) RETURNING backlink_id',
-						[user.user_id, destination.href, slug]
-					)
-				).rows[0].backlink_id;
-			const params = [
+			const { backlink_id: backlinkId, slug } =
+				existing ?? (await insertCampaignBacklink(client, user.user_id, destination));
+			const params: Parameters<typeof insertCampaign>[1] = [
 				user.user_id,
 				title,
 				description,
@@ -232,23 +213,11 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
 							editId
 						]
 					)
-				: await client.query(
-						'INSERT INTO campaigns(user_id,title,description,backlink_id,purpose,qr_payload,content_data,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',
-						[
-							user.user_id,
-							title,
-							description,
-							backlinkId,
-							purpose,
-							prepared.tracked ? null : prepared.payload,
-							JSON.stringify(prepared.content),
-							status
-						]
-					);
+				: await insertCampaign(client, params);
 			await client.query(
 				'UPDATE backlinks SET destination_url=$1,is_active=$2,expiration_date=$3 WHERE backlink_id=$4 AND user_id=$5',
 				[
-					destination.href,
+					destination,
 					payload.is_active ?? true,
 					expiry?.toISOString() || null,
 					backlinkId,

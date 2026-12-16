@@ -58,6 +58,85 @@ try {
 	const login = await load('routes/api/auth/login/+server.ts');
 	const register = await load('routes/api/auth/register/+server.ts');
 	let cookie;
+
+	await check(
+		'CSV import previews errors and replays completed writes within the active limit',
+		async () => {
+			const importer = await load('routes/api/campaigns/import/+server.ts');
+			const csv =
+				'\uFEFFtitle,url,description\r\n"First, QR",https://example.org,"Line one\r\nLine ""two"""\r\nUnsafe,javascript:alert(1),\r\nSecond,https://example.com,';
+			const id = '651928d8-0c0a-4255-9119-49723eb8d4f6';
+			const request = (mode, user = { user_id: 7 }, folder = '') => {
+				const url = new URL('https://qr.test/api/campaigns/import?mode=' + mode + folder);
+				return {
+					url,
+					locals: { user },
+					request: new Request(url, {
+						method: 'POST',
+						body: csv,
+						headers: { 'Idempotency-Key': id }
+					})
+				};
+			};
+			assert.equal((await importer.POST(request('preview', null))).status, 401);
+			const preview = await (await importer.POST(request('preview'))).json();
+			assert.deepEqual(
+				preview.rows.map((row) => row.line),
+				[2, 4, 5]
+			);
+			assert.equal(preview.rows[0].description, 'Line one\r\nLine "two"');
+			assert.ok(preview.rows[1].error);
+			const oversized = request('preview');
+			oversized.request = new Request(oversized.url, {
+				method: 'POST',
+				body: 'title,url\nLong,https://example.org/' + 'é'.repeat(170)
+			});
+			const lengthPreview = await (await importer.POST(oversized)).json();
+			assert.match(lengthPreview.rows[0].error, /1,024 characters/);
+
+			let receipt;
+			let writes = 0;
+			const calls = [];
+			db.getClient = async () => ({
+				async query(sql, params) {
+					calls.push(sql);
+					if (sql.startsWith('SELECT subscription')) return { rows: [{ subscription: false }] };
+					if (sql.startsWith('SELECT request_hash')) return { rows: receipt ? [receipt] : [] };
+					if (sql.startsWith('SELECT count')) return { rows: [{ active: 2 }] };
+					if (sql.startsWith('INSERT INTO backlinks')) {
+						assert.deepEqual(params.slice(0, 2), [7, 'https://example.org/']);
+						return { rows: [{ backlink_id: 23 }] };
+					}
+					if (sql.startsWith('INSERT INTO campaigns')) {
+						writes++;
+						assert.equal(params[4], 'url');
+						assert.equal(params[5], null);
+						assert.deepEqual(JSON.parse(params[6]), { values: { url: 'https://example.org' } });
+						return { rows: [{ public_id: id }] };
+					}
+					if (sql.startsWith('INSERT INTO campaign_csv_imports')) {
+						receipt = { request_hash: params[2], result: JSON.parse(params[3]) };
+					}
+					return { rows: [] };
+				},
+				release() {}
+			});
+			assert.equal(
+				(await importer.POST(request('create', undefined, '&folder=' + id))).status,
+				403
+			);
+			assert.equal(calls.at(-1), 'ROLLBACK');
+			const result = await (await importer.POST(request('create'))).json();
+			assert.equal(result.created, 1);
+			assert.equal(result.rows[0].id, id);
+			assert.ok(result.rows[1].error);
+			assert.match(result.rows[2].error, /3 active campaigns/);
+			assert.equal(calls.at(-1), 'COMMIT');
+			assert.deepEqual(await (await importer.POST(request('create'))).json(), result);
+			assert.equal(writes, 1);
+			db.getClient = fail;
+		}
+	);
 	await check(
 		'campaign deletion requires confirmation, enforces ownership and deletes atomically',
 		async () => {

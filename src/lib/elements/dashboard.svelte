@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CampaignCsvImport from './campaign-csv-import.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -252,6 +253,7 @@
 	{#if statistics && data.analytics}
 		<WorkspaceStatistics analytics={data.analytics} />
 	{:else if data.library}
+		{#if !archive}<CampaignCsvImport folders={pro ? folders : []} />{/if}
 		{#if pro || folders.length}
 			<section
 				aria-label="Campaign folders"

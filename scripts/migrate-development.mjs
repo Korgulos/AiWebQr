@@ -22,7 +22,8 @@ if (
 		'014_news_blocks',
 		'015_user_admin',
 		'016_site_page_paths',
-		'017_article_cover'
+		'017_article_cover',
+		'018_campaign_csv_imports'
 	].includes(version)
 )
 	throw new Error('Unknown migration');
