@@ -20,6 +20,7 @@
 	let query = $state('');
 	let results = $state<Gif[]>([]);
 	let busy = $state(false);
+	let importingGifId = $state<string>();
 	let searching = $state(false);
 	let message = $state('');
 	let controller: AbortController | null = null;
@@ -96,12 +97,18 @@
 		}
 	}
 
-	async function importGif(mediaUrl: string, sourceUrl: string, giphyId?: string) {
+	async function importGif(
+		mediaUrl: string,
+		sourceUrl: string,
+		giphyId?: string,
+		resultId?: string
+	) {
 		if (disabled || busy) return;
 		controller?.abort();
 		controller = new AbortController();
 		const timeout = setTimeout(() => controller?.abort(), 20000);
 		busy = true;
+		importingGifId = resultId;
 		onBusy(true);
 		message = '';
 		try {
@@ -132,6 +139,7 @@
 		} finally {
 			clearTimeout(timeout);
 			busy = false;
+			importingGifId = undefined;
 			onBusy(false);
 		}
 	}
@@ -197,11 +205,19 @@
 				aria-label="GIPHY search results"
 			>
 				{#each results as gif (gif.id)}
+					{@const importing = importingGifId === gif.id}
 					<button
 						type="button"
 						disabled={disabled || busy}
-						onclick={() => importGif(gif.images.downsized?.url || gif.images.original.url, gif.url)}
-						class="overflow-hidden rounded-lg border-2 border-transparent bg-slate-100 focus-visible:border-indigo-600"
+						aria-busy={importing}
+						onclick={() =>
+							importGif(
+								gif.images.downsized?.url || gif.images.original.url,
+								gif.url,
+								undefined,
+								gif.id
+							)}
+						class="relative overflow-hidden rounded-lg border-2 border-transparent bg-slate-100 focus-visible:border-indigo-600"
 						aria-label={`Use ${gif.title || 'this GIF'}`}
 					>
 						<img
@@ -210,6 +226,16 @@
 							loading="lazy"
 							class="aspect-square w-full object-cover"
 						/>
+						{#if importing}
+							<span
+								class="absolute inset-0 grid place-items-center bg-slate-950/60"
+								aria-hidden="true"
+							>
+								<span
+									class="size-6 rounded-full border-2 border-white/40 border-t-white motion-safe:animate-spin"
+								></span>
+							</span>
+						{/if}
 					</button>
 				{/each}
 			</div>
@@ -241,13 +267,33 @@
 			<button
 				type="submit"
 				disabled={disabled || busy || !link.trim()}
-				class="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
-				>{busy ? 'Loading GIF…' : 'Use GIF'}</button
+				aria-busy={busy}
+				class="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
 			>
+				{#if busy}
+					<span
+						aria-hidden="true"
+						class="size-4 rounded-full border-2 border-indigo-200 border-t-indigo-700 motion-safe:animate-spin"
+					></span>
+				{/if}
+				{busy ? 'Loading GIF…' : 'Use GIF'}
+			</button>
 		</form>
 		<p class="text-xs leading-5 text-slate-500">
 			Direct GIF files up to 5 MB. Some websites require downloading the file first.
 		</p>
 	{/if}
-	{#if message}<p role="status" class="text-sm leading-6 text-indigo-700">{message}</p>{/if}
+	{#if busy || message}<p
+			role="status"
+			class="text-sm leading-6 text-indigo-700"
+			class:sr-only={busy}
+		>
+			{busy ? 'Loading GIF…' : message}
+		</p>{/if}
 </div>
+
+<style>
+	button[aria-busy='true']:disabled {
+		cursor: progress;
+	}
+</style>
