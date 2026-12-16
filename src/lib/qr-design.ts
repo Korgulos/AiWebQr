@@ -32,6 +32,7 @@ export const eyeShapes = [
 	'diamond'
 ] as const;
 export type EyeShape = (typeof eyeShapes)[number];
+export const eyeFrameShapes = eyeShapes.filter((shape) => shape !== 'star');
 export const qrFrames = [
 	{ id: 'none', label: 'No frame' },
 	{ id: 'outline', label: 'Outline' },
@@ -101,18 +102,18 @@ export function bodyPolygon(
 					[0, 0.5]
 				]
 			: [
-					[0.13, 0],
-					[0.87, 0],
-					[0.87, 0.13],
-					[1, 0.13],
-					[1, 0.87],
-					[0.87, 0.87],
-					[0.87, 1],
-					[0.13, 1],
-					[0.13, 0.87],
-					[0, 0.87],
-					[0, 0.13],
-					[0.13, 0.13]
+					[0.24, 0],
+					[0.76, 0],
+					[0.76, 0.24],
+					[1, 0.24],
+					[1, 0.76],
+					[0.76, 0.76],
+					[0.76, 1],
+					[0.24, 1],
+					[0.24, 0.76],
+					[0, 0.76],
+					[0, 0.24],
+					[0.24, 0.24]
 				];
 	const scale = shape === 'diamond' ? 1.6 : 1;
 	return points
@@ -146,20 +147,12 @@ export const baseEyeShape = (shape: EyeShape): DotType | 'dot' => {
 
 export function eyeShapePath(shape: EyeShape, x: number, y: number, size: number, ring: boolean) {
 	if (shape === 'star') {
-		const star = (cx: number, cy: number, radius: number) =>
+		return (
 			'M ' +
-			fivePointStar(cx, cy, radius, radius * 0.63)
+			fivePointStar(x + size / 2, y + size * 0.52, size * 0.72, size * 0.55)
 				.map(([px, py]) => `${px} ${py}`)
 				.join(' L ') +
-			' Z';
-		const square = cornerShapePath(x, y, size, 0);
-		// Keep the finder’s center line solid and place the five-point detail off-center.
-		if (!ring) return square + star(x + size * 0.31, y + size * 0.19, size * 0.09);
-		const inset = size / 7;
-		return (
-			square +
-			cornerShapePath(x + inset, y + inset, size - 2 * inset, 0) +
-			star(x + size * 0.31, y + size * 0.075, size * 0.052)
+			' Z'
 		);
 	}
 	const soft = shape === 'soft-square';
@@ -206,7 +199,7 @@ export function cornerShapePath(x: number, y: number, size: number, cut: number,
 }
 
 function decorateEyes(svg: SVGElement, shape: EyeShape | undefined, ring: boolean) {
-	if (!shape || !isCustomEyeShape(shape)) return;
+	if (!shape || !isCustomEyeShape(shape) || (ring && shape === 'star')) return;
 	const kind = ring ? 'square' : 'dot';
 	const paint = Array.from(svg.querySelectorAll('rect[clip-path]'));
 	for (const clip of svg.querySelectorAll(`clipPath[id^="clip-path-corners-${kind}-color-"]`)) {

@@ -2,6 +2,7 @@
 	import {
 		bodyShapes,
 		bodyPolygon,
+		eyeFrameShapes,
 		cornerShapePath,
 		eyeShapes,
 		type BodyShape,
@@ -51,7 +52,7 @@
 		eyeFrameMode: 'solid' | 'linear' | 'radial';
 		eyeBallMode: 'solid' | 'linear' | 'radial';
 		bodyStyle: BodyShape;
-		frameStyle: EyeShape;
+		frameStyle: (typeof eyeFrameShapes)[number];
 		ballStyle: EyeShape;
 		lowContrast: boolean;
 	} = $props();
@@ -171,7 +172,7 @@
 	<div>
 		<p class="field-label mb-3">Eye frame shape</p>
 		<div class="flex flex-wrap gap-2">
-			{#each eyeShapes as shape}<button
+			{#each eyeFrameShapes as shape}<button
 					type="button"
 					class="shape-choice"
 					class:chosen={frameStyle === shape}

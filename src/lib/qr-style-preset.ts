@@ -1,4 +1,4 @@
-import { bodyShapes, eyeShapes, qrFrames, type FrameStyle } from './qr-design';
+import { bodyShapes, eyeFrameShapes, eyeShapes, qrFrames, type FrameStyle } from './qr-design';
 
 const color = (value: unknown): value is string =>
 	typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value);
@@ -33,7 +33,7 @@ const fields = {
 	frameColor: color,
 	frameCaption: (value: unknown): value is string =>
 		typeof value === 'string' && value.length <= 32 && !value.includes('\0'),
-	frameStyle: oneOf(eyeShapes),
+	frameStyle: oneOf(eyeFrameShapes),
 	ballStyle: oneOf(eyeShapes)
 };
 
@@ -43,7 +43,8 @@ export type QRStylePreset = { id: string; name: string; design: QRStyle };
 
 export function parseQRStyle(input: unknown): QRStyle | null {
 	if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
-	const source = input as Record<string, unknown>;
+	const preset = input as Record<string, unknown>;
+	const source = preset.frameStyle === 'star' ? { ...preset, frameStyle: 'square' } : preset;
 	const entries = Object.entries(fields);
 	if (!entries.every(([key, validate]) => Object.hasOwn(source, key) && validate(source[key]))) {
 		return null;

@@ -23,7 +23,7 @@ try {
 	const { nextGifPage, gifDiscoveryRequest } = await server.ssrLoadModule(
 		'/src/lib/gif-discovery.ts'
 	);
-	const { qrFrames, hasFrameLabel, decoratedHeight, decorateQR, exportQR, bodyPolygon } =
+	const { qrFrames, hasFrameLabel, decoratedHeight, decorateQR, exportQR, bodyPolygon, eyeShapePath } =
 		await server.ssrLoadModule('/src/lib/qr-design.ts');
 	const { parseQRStyle } = await server.ssrLoadModule('/src/lib/qr-style-preset.ts');
 	check('default GIF discovery changes pages without repeating until the pool wraps', () => {
@@ -142,6 +142,24 @@ try {
 		for (const [index, point] of points.entries()) {
 			const [x, y] = point.split(',').map(Number);
 			assert.ok(Math.abs(Math.hypot(x - 0.5, y - 0.55) - (index % 2 ? 0.49 : 0.68)) < 1e-9);
+		}
+	});
+	check('the five-point eye center is one solid contour with ten vertices', () => {
+		const path = eyeShapePath('star', 0, 0, 100, false);
+		assert.equal((path.match(/M /g) ?? []).length, 1);
+		assert.equal((path.match(/L /g) ?? []).length, 9);
+		assert.ok(path.endsWith(' Z'));
+	});
+	check('Cross body modules have four plus-shaped arms and deeply inset corners', () => {
+		const points = bodyPolygon('cross', 0, 0, 1, 1).split(' ');
+		assert.equal(points.length, 12);
+		for (const arm of [
+			['0.24,0', '0.76,0'],
+			['1,0.24', '1,0.76'],
+			['0.76,1', '0.24,1'],
+			['0,0.76', '0,0.24']
+		]) {
+			assert.ok(arm.every((point) => points.includes(point)));
 		}
 	});
 	check('frame metadata and decorated dimensions reserve space only for labeled CTA frames', () => {
@@ -314,7 +332,10 @@ try {
 		assert.deepEqual(parseQRStyle(custom), custom);
 		for (const bodyStyle of ['diamond', 'star', 'cross']) {
 			const themed = { ...custom, bodyStyle, frameStyle: bodyStyle, ballStyle: bodyStyle };
-			assert.deepEqual(parseQRStyle(themed), themed);
+			assert.deepEqual(parseQRStyle(themed), {
+				...themed,
+				frameStyle: bodyStyle === 'star' ? 'square' : bodyStyle
+			});
 		}
 		assert.equal(parseQRStyle({ ...base, outerFrame: 'invalid-frame' }), null);
 		assert.equal(parseQRStyle({ ...base, frameCaption: 'x'.repeat(33) }), null);

@@ -109,7 +109,7 @@
 			? '#ffffff'
 			: '#111827'
 	);
-	let frameStyle = $state<EyeShape>('square');
+	let frameStyle = $state<QRStyle['frameStyle']>('square');
 	let ballStyle = $state<EyeShape>('square');
 	let uploadedLogo = $state('');
 	let logoSize = $state(0.3);
