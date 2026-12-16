@@ -23,7 +23,7 @@ try {
 	const { nextGifPage, gifDiscoveryRequest } = await server.ssrLoadModule(
 		'/src/lib/gif-discovery.ts'
 	);
-	const { qrFrames, hasFrameLabel, decoratedHeight, decorateQR, exportQR } =
+	const { qrFrames, hasFrameLabel, decoratedHeight, decorateQR, exportQR, bodyPolygon } =
 		await server.ssrLoadModule('/src/lib/qr-design.ts');
 	const { parseQRStyle } = await server.ssrLoadModule('/src/lib/qr-style-preset.ts');
 	check('default GIF discovery changes pages without repeating until the pool wraps', () => {
@@ -135,6 +135,14 @@ try {
 		assert.equal(contrastRatio('#000000', '#ffffff'), 21);
 		assert.equal(contrastRatio('#ffffff', '#ffffff'), 1);
 		assert.ok(contrastRatio('#4338ca', '#ffffff') > 4.5);
+	});
+	check('Star body modules have five tips and five recessed vertices', () => {
+		const points = bodyPolygon('star', 0, 0, 1, 1).split(' ');
+		assert.equal(points.length, 10);
+		for (const [index, point] of points.entries()) {
+			const [x, y] = point.split(',').map(Number);
+			assert.ok(Math.abs(Math.hypot(x - 0.5, y - 0.55) - (index % 2 ? 0.49 : 0.68)) < 1e-9);
+		}
 	});
 	check('frame metadata and decorated dimensions reserve space only for labeled CTA frames', () => {
 		assert.deepEqual(

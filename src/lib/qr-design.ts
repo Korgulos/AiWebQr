@@ -72,6 +72,14 @@ export const decoratedHeight = (width: number, frame: FrameStyle) =>
 	width + (hasFrameLabel(frame) ? Math.round(width * 0.16) : 0);
 const ns = 'http://www.w3.org/2000/svg';
 
+function fivePointStar(cx: number, cy: number, radius: number, inner: number) {
+	return Array.from({ length: 10 }, (_, index) => {
+		const angle = (index * Math.PI) / 5 - Math.PI / 2;
+		const distance = index % 2 === 0 ? radius : inner;
+		return [cx + Math.cos(angle) * distance, cy + Math.sin(angle) * distance];
+	});
+}
+
 // Broad centers and inset corners keep the dark module recognizable at smaller sizes.
 export function bodyPolygon(
 	shape: 'diamond' | 'star' | 'cross',
@@ -80,6 +88,10 @@ export function bodyPolygon(
 	w: number,
 	h: number
 ) {
+	if (shape === 'star')
+		return fivePointStar(0.5, 0.55, 0.68, 0.49)
+			.map(([px, py]) => `${x + px * w},${y + py * h}`)
+			.join(' ');
 	const points =
 		shape === 'diamond'
 			? [
@@ -88,32 +100,21 @@ export function bodyPolygon(
 					[0.5, 1],
 					[0, 0.5]
 				]
-			: shape === 'star'
-				? [
-						[0.5, 0],
-						[0.77, 0.23],
-						[1, 0.5],
-						[0.77, 0.77],
-						[0.5, 1],
-						[0.23, 0.77],
-						[0, 0.5],
-						[0.23, 0.23]
-					]
-				: [
-						[0.13, 0],
-						[0.87, 0],
-						[0.87, 0.13],
-						[1, 0.13],
-						[1, 0.87],
-						[0.87, 0.87],
-						[0.87, 1],
-						[0.13, 1],
-						[0.13, 0.87],
-						[0, 0.87],
-						[0, 0.13],
-						[0.13, 0.13]
-					];
-	const scale = shape === 'diamond' ? 1.6 : shape === 'star' ? 1.12 : 1;
+			: [
+					[0.13, 0],
+					[0.87, 0],
+					[0.87, 0.13],
+					[1, 0.13],
+					[1, 0.87],
+					[0.87, 0.87],
+					[0.87, 1],
+					[0.13, 1],
+					[0.13, 0.87],
+					[0, 0.87],
+					[0, 0.13],
+					[0.13, 0.13]
+				];
+	const scale = shape === 'diamond' ? 1.6 : 1;
 	return points
 		.map(
 			([px, py]) => `${x + w * (0.5 + (px - 0.5) * scale)},${y + h * (0.5 + (py - 0.5) * scale)}`
@@ -144,37 +145,42 @@ export const baseEyeShape = (shape: EyeShape): DotType | 'dot' => {
 };
 
 export function eyeShapePath(shape: EyeShape, x: number, y: number, size: number, ring: boolean) {
+	if (shape === 'star') {
+		const star = (cx: number, cy: number, radius: number) =>
+			'M ' +
+			fivePointStar(cx, cy, radius, radius * 0.63)
+				.map(([px, py]) => `${px} ${py}`)
+				.join(' L ') +
+			' Z';
+		const square = cornerShapePath(x, y, size, 0);
+		// Keep the finder’s center line solid and place the five-point detail off-center.
+		if (!ring) return square + star(x + size * 0.31, y + size * 0.19, size * 0.09);
+		const inset = size / 7;
+		return (
+			square +
+			cornerShapePath(x + inset, y + inset, size - 2 * inset, 0) +
+			star(x + size * 0.31, y + size * 0.075, size * 0.052)
+		);
+	}
 	const soft = shape === 'soft-square';
 	let outer: string;
-	if (shape === 'star' || shape === 'cross') {
+	if (shape === 'cross') {
 		// Keep the center of each finder edge wide enough for the standard scan profile.
-		const cut = shape === 'star' ? 0.045 : 0.075;
-		const points =
-			shape === 'star'
-				? [
-						[0.5, 0],
-						[1 - cut, cut],
-						[1, 0.5],
-						[1 - cut, 1 - cut],
-						[0.5, 1],
-						[cut, 1 - cut],
-						[0, 0.5],
-						[cut, cut]
-					]
-				: [
-						[cut, 0],
-						[1 - cut, 0],
-						[1 - cut, cut],
-						[1, cut],
-						[1, 1 - cut],
-						[1 - cut, 1 - cut],
-						[1 - cut, 1],
-						[cut, 1],
-						[cut, 1 - cut],
-						[0, 1 - cut],
-						[0, cut],
-						[cut, cut]
-					];
+		const cut = 0.075;
+		const points = [
+			[cut, 0],
+			[1 - cut, 0],
+			[1 - cut, cut],
+			[1, cut],
+			[1, 1 - cut],
+			[1 - cut, 1 - cut],
+			[1 - cut, 1],
+			[cut, 1],
+			[cut, 1 - cut],
+			[0, 1 - cut],
+			[0, cut],
+			[cut, cut]
+		];
 		outer = 'M ' + points.map(([px, py]) => `${x + size * px} ${y + size * py}`).join(' L ') + ' Z';
 	} else {
 		outer = cornerShapePath(
@@ -236,7 +242,9 @@ export function decorateQR(svg: SVGElement, size: number, design: QRDecoration) 
 				h = Number(dot.getAttribute('height'));
 			if (design.body === 'diamond' || design.body === 'star' || design.body === 'cross') {
 				// Keep alternating modules square so the decoder can still follow the grid.
-				if ((Math.floor(x / w) + Math.floor(y / h)) % 2 === 0) return;
+				const column = Math.floor(x / w);
+				const row = Math.floor(y / h);
+				if (design.body === 'star' ? column % 3 || row % 2 : (column + row) % 2 === 0) return;
 				const polygon = svg.ownerDocument.createElementNS(ns, 'polygon');
 				polygon.setAttribute('points', bodyPolygon(design.body, x, y, w, h));
 				dot.replaceWith(polygon);
