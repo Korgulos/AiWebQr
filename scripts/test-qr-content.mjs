@@ -23,6 +23,9 @@ try {
 	const { nextGifPage, gifDiscoveryRequest } = await server.ssrLoadModule(
 		'/src/lib/gif-discovery.ts'
 	);
+	const { qrFrames, hasFrameLabel, decoratedHeight, decorateQR, exportQR } =
+		await server.ssrLoadModule('/src/lib/qr-design.ts');
+	const { parseQRStyle } = await server.ssrLoadModule('/src/lib/qr-style-preset.ts');
 	check('default GIF discovery changes pages without repeating until the pool wraps', () => {
 		const pages = [];
 		let current = nextGifPage(null, () => 0.5);
@@ -132,6 +135,171 @@ try {
 		assert.equal(contrastRatio('#000000', '#ffffff'), 21);
 		assert.equal(contrastRatio('#ffffff', '#ffffff'), 1);
 		assert.ok(contrastRatio('#4338ca', '#ffffff') > 4.5);
+	});
+	check('frame metadata and decorated dimensions reserve space only for labeled CTA frames', () => {
+		assert.deepEqual(
+			qrFrames.map((frame) => frame.id),
+			['none', 'outline', 'rounded', 'brackets', 'label-bottom', 'label-top', 'badge']
+		);
+		for (const frame of qrFrames) {
+			const labeled = ['label-bottom', 'label-top', 'badge'].includes(frame.id);
+			assert.equal(hasFrameLabel(frame.id), labeled);
+			assert.equal(decoratedHeight(600, frame.id), labeled ? 696 : 600);
+		}
+	});
+	check('decorateQR adds CTA text frames while preserving defs, quiet-zone panel, and idempotency', () => {
+		function createMockSvg() {
+			const makeNode = (tagName, attrs = {}) => {
+				const node = {
+					tagName,
+					attrs: new Map(Object.entries(attrs).map(([k, v]) => [k, String(v)])),
+					children: [],
+					textContent: '',
+					ownerDocument: null,
+					hasAttribute(name) {
+						return this.attrs.has(name);
+					},
+					getAttribute(name) {
+						return this.attrs.get(name) ?? null;
+					},
+					setAttribute(name, value) {
+						this.attrs.set(name, String(value));
+					},
+					appendChild(child) {
+						for (const parent of [svg, ...svg.children]) {
+							const idx = parent.children.indexOf(child);
+							if (idx !== -1) parent.children.splice(idx, 1);
+						}
+						this.children.push(child);
+						return child;
+					},
+					insertBefore(child, ref) {
+						const idx = this.children.indexOf(ref);
+						if (idx === -1) this.children.push(child);
+						else this.children.splice(idx, 0, child);
+						return child;
+					},
+					querySelector(selector) {
+						if (selector === 'clipPath[id^="clip-path-dot-color-"]') {
+							const defs = this.children.find((c) => c.tagName === 'defs');
+							return defs?.children.find((c) => (c.getAttribute('id') || '').startsWith('clip-path-dot-color-')) ?? null;
+						}
+						return null;
+					},
+					querySelectorAll(tag) {
+						return this.children.filter((c) => c.tagName === tag);
+					}
+				};
+				return node;
+			};
+			const doc = {
+				createElementNS(_ns, tag) {
+					const el = makeNode(tag);
+					el.ownerDocument = doc;
+					return el;
+				}
+			};
+			const svg = makeNode('svg', { width: 600, height: 600, viewBox: '0 0 600 600' });
+			svg.ownerDocument = doc;
+			const defs = doc.createElementNS('http://www.w3.org/2000/svg', 'defs');
+			const clip = doc.createElementNS('http://www.w3.org/2000/svg', 'clipPath');
+			clip.setAttribute('id', 'clip-path-dot-color-1');
+			defs.appendChild(clip);
+			const bg = doc.createElementNS('http://www.w3.org/2000/svg', 'rect');
+			const modules = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+			svg.appendChild(defs);
+			svg.appendChild(bg);
+			svg.appendChild(modules);
+			return { svg, defs, bg, modules };
+		}
+
+		for (const frame of ['label-bottom', 'label-top', 'badge']) {
+			const { svg, defs, bg, modules } = createMockSvg();
+			decorateQR(svg, 600, {
+				body: 'square',
+				frame,
+				color: '#111827',
+				caption: '  SCAN NOW FOR EXTRA LONG CTA TEXT 12345  ',
+				textColor: '#ffffff'
+			});
+			assert.equal(svg.getAttribute('width'), '600');
+			assert.equal(svg.getAttribute('height'), '696');
+			assert.equal(svg.getAttribute('viewBox'), '0 0 600 696');
+			assert.equal(svg.getAttribute('data-frame-style'), frame);
+			assert.equal(svg.children[0], defs, 'defs must stay at SVG root');
+
+			const core = svg.children.find((c) => c.hasAttribute('data-qr-core'));
+			assert.ok(core, 'QR modules must be wrapped in data-qr-core');
+			const pad = 600 * 0.035;
+			const expectedTop = frame === 'label-top' ? 96 : 0;
+			assert.equal(
+				core.getAttribute('transform'),
+				`translate(${pad} ${expectedTop + pad}) scale(${1 - (2 * pad) / 600})`
+			);
+			assert.deepEqual(core.children, [bg, modules]);
+
+			const coreIndex = svg.children.indexOf(core);
+			const panel = svg.children[coreIndex - 1];
+			assert.equal(panel.tagName, 'rect');
+			assert.equal(panel.getAttribute('fill'), '#ffffff');
+			assert.equal(panel.getAttribute('x'), String(pad));
+			assert.equal(panel.getAttribute('y'), String(expectedTop + pad));
+			assert.equal(panel.getAttribute('width'), String(600 - 2 * pad));
+			assert.equal(panel.getAttribute('height'), String(600 - 2 * pad));
+
+			const text = svg.children.find((c) => c.tagName === 'text');
+			assert.ok(text, 'CTA frame must append a text caption element');
+			assert.equal(text.textContent, 'SCAN NOW FOR EXTRA LONG CTA TEXT');
+			assert.equal(text.getAttribute('fill'), '#ffffff');
+			assert.equal(text.getAttribute('y'), String(frame === 'label-top' ? 48 : 648));
+
+			const childCountBefore = svg.children.length;
+			decorateQR(svg, 600, {
+				body: 'square',
+				frame,
+				color: '#000000',
+				caption: 'SECOND',
+				textColor: '#ffffff'
+			});
+			assert.equal(svg.children.length, childCountBefore, 'decorateQR must be idempotent');
+		}
+	});
+	const svgBlob = new Blob(['<svg></svg>'], { type: 'image/svg+xml' });
+	assert.equal(await exportQR({ getRawData: async () => svgBlob }, 'svg'), svgBlob);
+	await assert.rejects(() => exportQR({ getRawData: async () => null }, 'svg'), /Generate a QR code first/);
+	checks++;
+	console.log('PASS exportQR returns raw SVG blob and rejects missing QR data');
+
+	check('QR style presets validate CTA frame styles and caption bounds', () => {
+		const base = {
+			mainColor: '#111827',
+			backgroundColor: '#ffffff',
+			transparent: false,
+			useGradient: false,
+			gradientColor1: '#4338ca',
+			gradientColor2: '#7c3aed',
+			gradientType: 'linear',
+			gradientRotation: 90,
+			customEyes: false,
+			eyeFrameColor: '#111827',
+			eyeBallColor: '#111827',
+			eyeFrameMode: 'solid',
+			eyeBallMode: 'solid',
+			eyeFrameEndColor: '#4338ca',
+			eyeBallEndColor: '#075985',
+			eyeFrameRotation: 90,
+			eyeBallRotation: 90,
+			bodyStyle: 'square',
+			outerFrame: 'badge',
+			frameColor: '#075985',
+			frameCaption: 'SCAN ME',
+			frameStyle: 'square',
+			ballStyle: 'square'
+		};
+		assert.deepEqual(parseQRStyle(base), base);
+		assert.equal(parseQRStyle({ ...base, outerFrame: 'invalid-frame' }), null);
+		assert.equal(parseQRStyle({ ...base, frameCaption: 'x'.repeat(33) }), null);
+		assert.equal(parseQRStyle({ ...base, frameCaption: 'bad\0caption' }), null);
 	});
 	console.log(`${checks} QR content checks passed.`);
 } finally {
