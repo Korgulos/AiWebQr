@@ -10,7 +10,12 @@ export const bodyShapes = [
 	'small-dots',
 	'diamond',
 	'vertical-bars',
-	'horizontal-bars'
+	'horizontal-bars',
+	'rounded-tiles',
+	'chamfered',
+	'pill-dots',
+	'star',
+	'cross'
 ] as const;
 export type BodyShape = (typeof bodyShapes)[number];
 export const eyeShapes = [
@@ -19,7 +24,12 @@ export const eyeShapes = [
 	'extra-rounded',
 	'rounded',
 	'classy',
-	'classy-rounded'
+	'classy-rounded',
+	'chamfered',
+	'soft-square',
+	'star',
+	'cross',
+	'diamond'
 ] as const;
 export type EyeShape = (typeof eyeShapes)[number];
 export const qrFrames = [
@@ -34,6 +44,8 @@ export const qrFrames = [
 export type FrameStyle = (typeof qrFrames)[number]['id'];
 export type QRDecoration = {
 	body: BodyShape;
+	eyeFrame?: EyeShape;
+	eyeCenter?: EyeShape;
 	frame: FrameStyle;
 	color: string;
 	caption: string;
@@ -42,7 +54,16 @@ export type QRDecoration = {
 export const baseBodyShape = (shape: BodyShape): DotType =>
 	shape === 'small-dots'
 		? 'dots'
-		: ['diamond', 'vertical-bars', 'horizontal-bars'].includes(shape)
+		: [
+					'diamond',
+					'vertical-bars',
+					'horizontal-bars',
+					'rounded-tiles',
+					'chamfered',
+					'pill-dots',
+					'star',
+					'cross'
+			  ].includes(shape)
 			? 'square'
 			: (shape as DotType);
 export const hasFrameLabel = (frame: FrameStyle) =>
@@ -51,8 +72,152 @@ export const decoratedHeight = (width: number, frame: FrameStyle) =>
 	width + (hasFrameLabel(frame) ? Math.round(width * 0.16) : 0);
 const ns = 'http://www.w3.org/2000/svg';
 
+// Broad centers and inset corners keep the dark module recognizable at smaller sizes.
+export function bodyPolygon(
+	shape: 'diamond' | 'star' | 'cross',
+	x: number,
+	y: number,
+	w: number,
+	h: number
+) {
+	const points =
+		shape === 'diamond'
+			? [
+					[0.5, 0],
+					[1, 0.5],
+					[0.5, 1],
+					[0, 0.5]
+				]
+			: shape === 'star'
+				? [
+						[0.5, 0],
+						[0.77, 0.23],
+						[1, 0.5],
+						[0.77, 0.77],
+						[0.5, 1],
+						[0.23, 0.77],
+						[0, 0.5],
+						[0.23, 0.23]
+					]
+				: [
+						[0.13, 0],
+						[0.87, 0],
+						[0.87, 0.13],
+						[1, 0.13],
+						[1, 0.87],
+						[0.87, 0.87],
+						[0.87, 1],
+						[0.13, 1],
+						[0.13, 0.87],
+						[0, 0.87],
+						[0, 0.13],
+						[0.13, 0.13]
+					];
+	const scale = shape === 'diamond' ? 1.6 : shape === 'star' ? 1.12 : 1;
+	return points
+		.map(
+			([px, py]) => `${x + w * (0.5 + (px - 0.5) * scale)},${y + h * (0.5 + (py - 0.5) * scale)}`
+		)
+		.join(' ');
+}
+
+export function isCustomEyeShape(shape: EyeShape | undefined) {
+	return (
+		shape === 'chamfered' ||
+		shape === 'soft-square' ||
+		shape === 'diamond' ||
+		shape === 'star' ||
+		shape === 'cross'
+	);
+}
+
+export const baseEyeShape = (shape: EyeShape): DotType | 'dot' => {
+	if (
+		shape === 'chamfered' ||
+		shape === 'soft-square' ||
+		shape === 'diamond' ||
+		shape === 'star' ||
+		shape === 'cross'
+	)
+		return 'square';
+	return shape;
+};
+
+export function eyeShapePath(shape: EyeShape, x: number, y: number, size: number, ring: boolean) {
+	const soft = shape === 'soft-square';
+	let outer: string;
+	if (shape === 'star' || shape === 'cross') {
+		// Keep the center of each finder edge wide enough for the standard scan profile.
+		const cut = shape === 'star' ? 0.045 : 0.075;
+		const points =
+			shape === 'star'
+				? [
+						[0.5, 0],
+						[1 - cut, cut],
+						[1, 0.5],
+						[1 - cut, 1 - cut],
+						[0.5, 1],
+						[cut, 1 - cut],
+						[0, 0.5],
+						[cut, cut]
+					]
+				: [
+						[cut, 0],
+						[1 - cut, 0],
+						[1 - cut, cut],
+						[1, cut],
+						[1, 1 - cut],
+						[1 - cut, 1 - cut],
+						[1 - cut, 1],
+						[cut, 1],
+						[cut, 1 - cut],
+						[0, 1 - cut],
+						[0, cut],
+						[cut, cut]
+					];
+		outer = 'M ' + points.map(([px, py]) => `${x + size * px} ${y + size * py}`).join(' L ') + ' Z';
+	} else {
+		outer = cornerShapePath(
+			x,
+			y,
+			size,
+			size * (shape === 'diamond' ? 0.16 : soft ? 0.18 : 0.12),
+			soft
+		);
+	}
+	const inset = size / 7;
+	return ring
+		? outer + cornerShapePath(x + inset, y + inset, size - 2 * inset, size * 0.06, soft)
+		: outer;
+}
+
+export function cornerShapePath(x: number, y: number, size: number, cut: number, soft = false) {
+	const right = x + size;
+	const bottom = y + size;
+	const corner = (cx: number, cy: number, endX: number, endY: number) =>
+		soft ? `Q ${cx} ${cy} ${endX} ${endY}` : `L ${endX} ${endY}`;
+	return `M ${x + cut} ${y} H ${right - cut} ${corner(right, y, right, y + cut)} V ${bottom - cut} ${corner(right, bottom, right - cut, bottom)} H ${x + cut} ${corner(x, bottom, x, bottom - cut)} V ${y + cut} ${corner(x, y, x + cut, y)} Z`;
+}
+
+function decorateEyes(svg: SVGElement, shape: EyeShape | undefined, ring: boolean) {
+	if (!shape || !isCustomEyeShape(shape)) return;
+	const kind = ring ? 'square' : 'dot';
+	const paint = Array.from(svg.querySelectorAll('rect[clip-path]'));
+	for (const clip of svg.querySelectorAll(`clipPath[id^="clip-path-corners-${kind}-color-"]`)) {
+		const rect = paint.find((item) => item.getAttribute('clip-path') === `url('#${clip.id}')`);
+		if (!rect) continue;
+		const x = Number(rect.getAttribute('x'));
+		const y = Number(rect.getAttribute('y'));
+		const size = Number(rect.getAttribute('width'));
+		const path = svg.ownerDocument.createElementNS(ns, 'path');
+		path.setAttribute('clip-rule', 'evenodd');
+		path.setAttribute('d', eyeShapePath(shape, x, y, size, ring));
+		clip.replaceChildren(path);
+	}
+}
+
 // The library separates data modules from finder patterns into clip paths.
-// Alter only individual data modules, preserving each module's center and all eyes.
+// Alter only individual data modules, preserving each module's center.
 export function decorateQR(svg: SVGElement, size: number, design: QRDecoration) {
 	if (svg.hasAttribute('data-qr-decorated')) return;
 	svg.setAttribute('data-qr-decorated', 'true');
@@ -63,19 +228,28 @@ export function decorateQR(svg: SVGElement, size: number, design: QRDecoration) 
 		dots
 			?.querySelectorAll('circle')
 			.forEach((dot) => dot.setAttribute('r', String(Number(dot.getAttribute('r')) * 0.86)));
-	} else if (['diamond', 'vertical-bars', 'horizontal-bars'].includes(design.body)) {
+	} else if (baseBodyShape(design.body) === 'square' && design.body !== 'square') {
 		dots?.querySelectorAll('rect').forEach((dot) => {
 			const x = Number(dot.getAttribute('x')),
 				y = Number(dot.getAttribute('y'));
 			const w = Number(dot.getAttribute('width')),
 				h = Number(dot.getAttribute('height'));
-			if (design.body === 'diamond') {
+			if (design.body === 'diamond' || design.body === 'star' || design.body === 'cross') {
+				// Keep alternating modules square so the decoder can still follow the grid.
+				if ((Math.floor(x / w) + Math.floor(y / h)) % 2 === 0) return;
 				const polygon = svg.ownerDocument.createElementNS(ns, 'polygon');
-				polygon.setAttribute(
-					'points',
-					`${x + w / 2},${y} ${x + w},${y + h / 2} ${x + w / 2},${y + h} ${x},${y + h / 2}`
-				);
+				polygon.setAttribute('points', bodyPolygon(design.body, x, y, w, h));
 				dot.replaceWith(polygon);
+			} else if (design.body === 'chamfered') {
+				const path = svg.ownerDocument.createElementNS(ns, 'path');
+				path.setAttribute('d', cornerShapePath(x, y, w, w * 0.22));
+				dot.replaceWith(path);
+			} else if (design.body === 'rounded-tiles') {
+				dot.setAttribute('rx', String(w * 0.22));
+			} else if (design.body === 'pill-dots') {
+				dot.setAttribute('y', String(y + h * 0.08));
+				dot.setAttribute('height', String(h * 0.84));
+				dot.setAttribute('rx', String(h * 0.42));
 			} else if (design.body === 'vertical-bars') {
 				dot.setAttribute('x', String(x + w * 0.1));
 				dot.setAttribute('width', String(w * 0.8));
@@ -85,6 +259,8 @@ export function decorateQR(svg: SVGElement, size: number, design: QRDecoration) 
 			}
 		});
 	}
+	decorateEyes(svg, design.eyeFrame, true);
+	decorateEyes(svg, design.eyeCenter, false);
 	if (design.frame === 'none') return;
 	const add = (tag: string, attrs: Record<string, string | number>, parent: Element = svg) => {
 		const element = svg.ownerDocument.createElementNS(ns, tag);

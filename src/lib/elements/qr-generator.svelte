@@ -2,6 +2,7 @@
 	import {
 		qrFrames,
 		baseBodyShape,
+		baseEyeShape,
 		hasFrameLabel,
 		decoratedHeight,
 		decorateQR,
@@ -335,14 +336,14 @@
 				dotsOptions: { type: baseBodyShape(bodyStyle), color: mainColor, gradient },
 				backgroundOptions: { color: transparent ? 'transparent' : backgroundColor },
 				cornersSquareOptions: {
-					type: frameStyle,
+					type: baseEyeShape(frameStyle),
 					color: customEyes ? eyeFrameColor : mainColor,
 					gradient: customEyes
 						? eyeGradient(eyeFrameMode, eyeFrameColor, eyeFrameEndColor, eyeFrameRotation)
 						: gradient
 				},
 				cornersDotOptions: {
-					type: ballStyle,
+					type: baseEyeShape(ballStyle),
 					color: customEyes ? eyeBallColor : mainColor,
 					gradient: customEyes
 						? eyeGradient(eyeBallMode, eyeBallColor, eyeBallEndColor, eyeBallRotation)
@@ -353,6 +354,8 @@
 			const instance = new QRConstructor(options);
 			const decoration = {
 				body: bodyStyle,
+				eyeFrame: frameStyle,
+				eyeCenter: ballStyle,
 				frame: outerFrame,
 				color: frameColor,
 				caption: frameCaption,

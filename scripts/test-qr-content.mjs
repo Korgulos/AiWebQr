@@ -297,6 +297,17 @@ try {
 			ballStyle: 'square'
 		};
 		assert.deepEqual(parseQRStyle(base), base);
+		const custom = {
+			...base,
+			bodyStyle: 'pill-dots',
+			frameStyle: 'chamfered',
+			ballStyle: 'soft-square'
+		};
+		assert.deepEqual(parseQRStyle(custom), custom);
+		for (const bodyStyle of ['diamond', 'star', 'cross']) {
+			const themed = { ...custom, bodyStyle, frameStyle: bodyStyle, ballStyle: bodyStyle };
+			assert.deepEqual(parseQRStyle(themed), themed);
+		}
 		assert.equal(parseQRStyle({ ...base, outerFrame: 'invalid-frame' }), null);
 		assert.equal(parseQRStyle({ ...base, frameCaption: 'x'.repeat(33) }), null);
 		assert.equal(parseQRStyle({ ...base, frameCaption: 'bad\0caption' }), null);

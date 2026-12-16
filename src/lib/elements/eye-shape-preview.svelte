@@ -1,9 +1,12 @@
 <script lang="ts">
-	let { shape, ring = false }: { shape: string; ring?: boolean } = $props();
+	import { eyeShapePath, isCustomEyeShape, type EyeShape } from '$lib/qr-design';
+	let { shape, ring = false }: { shape: EyeShape; ring?: boolean } = $props();
 </script>
 
 <svg viewBox="0 0 36 36" class="size-9" aria-hidden="true">
-	{#if shape === 'classy' || shape === 'classy-rounded'}
+	{#if isCustomEyeShape(shape)}
+		<path d={eyeShapePath(shape, 4, 4, 28, ring)} fill="currentColor" fill-rule="evenodd" />
+	{:else if shape === 'classy' || shape === 'classy-rounded'}
 		<path
 			d={shape === 'classy'
 				? 'M5 5H23Q31 5 31 13V31H13Q5 31 5 23Z'

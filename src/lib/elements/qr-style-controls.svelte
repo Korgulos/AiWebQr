@@ -1,5 +1,12 @@
 <script lang="ts">
-	import { bodyShapes, eyeShapes, type BodyShape, type EyeShape } from '$lib/qr-design';
+	import {
+		bodyShapes,
+		bodyPolygon,
+		cornerShapePath,
+		eyeShapes,
+		type BodyShape,
+		type EyeShape
+	} from '$lib/qr-design';
 	import EyeColorControl from './eye-color-control.svelte';
 	import EyeShapePreview from './eye-shape-preview.svelte';
 
@@ -126,9 +133,14 @@
 					onclick={() => (bodyStyle = shape)}
 					><svg viewBox="0 0 36 36" class="size-9" aria-hidden="true">
 						{#each [0, 1, 2] as row}{#each [0, 1, 2] as col}
-								{#if shape === 'diamond'}
+								{#if shape === 'diamond' || shape === 'star' || shape === 'cross'}
 									<polygon
-										points={`${7 + col * 11},${3 + row * 11} ${11 + col * 11},${7 + row * 11} ${7 + col * 11},${11 + row * 11} ${3 + col * 11},${7 + row * 11}`}
+										points={bodyPolygon(shape, 3 + col * 11, 3 + row * 11, 8, 8)}
+										fill="currentColor"
+									/>
+								{:else if shape === 'chamfered'}
+									<path
+										d={cornerShapePath(3 + col * 11, 3 + row * 11, 8, 1.76)}
 										fill="currentColor"
 									/>
 								{:else if shape === 'small-dots'}
@@ -136,14 +148,14 @@
 								{:else}
 									<rect
 										x={3 + col * 11}
-										y={3 + row * 11}
+										y={3 + row * 11 + (shape === 'pill-dots' ? 1 : 0)}
 										width={shape === 'vertical-bars' ? 5 : 8}
-										height={shape === 'horizontal-bars' ? 5 : 8}
+										height={shape === 'horizontal-bars' ? 5 : shape === 'pill-dots' ? 6 : 8}
 										rx={shape === 'square' || shape.includes('bars')
 											? 0
-											: shape === 'dots' || shape === 'extra-rounded'
+											: shape === 'dots' || shape === 'extra-rounded' || shape === 'pill-dots'
 												? 4
-												: shape === 'rounded'
+												: shape === 'rounded' || shape === 'rounded-tiles'
 													? 2
 													: (row + col) % 2
 														? 0
