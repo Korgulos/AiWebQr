@@ -1,5 +1,3 @@
-export const maxGifBytes = 5 * 1024 * 1024;
-
 export function parseGifLink(value: string): { url: URL; giphyId: string | null } {
 	let url: URL;
 	try {
@@ -32,40 +30,12 @@ export async function fetchGifBlob(
 	});
 	if (!response.ok)
 		throw new Error('This GIF could not be loaded. Try another GIF link or upload the file.');
-	const length = Number(response.headers.get('content-length'));
-	if (length > maxGifBytes) {
-		await response.body?.cancel();
-		throw new Error('Choose a GIF smaller than 5 MB.');
-	}
-	if (!response.body) throw new Error('This link did not return a GIF file.');
-	const reader = response.body.getReader();
-	const chunks: Uint8Array[] = [];
-	let size = 0;
-	try {
-		while (true) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			size += value.byteLength;
-			if (size > maxGifBytes) {
-				await reader.cancel();
-				throw new Error('Choose a GIF smaller than 5 MB.');
-			}
-			chunks.push(value);
-		}
-	} finally {
-		reader.releaseLock();
-	}
-	const bytes = new Uint8Array(size);
-	let offset = 0;
-	for (const chunk of chunks) {
-		bytes.set(chunk, offset);
-		offset += chunk.length;
-	}
-	const signature = new TextDecoder().decode(bytes.subarray(0, 6));
+	const blob = await response.blob();
+	const signature = await blob.slice(0, 6).text();
 	if (signature !== 'GIF87a' && signature !== 'GIF89a') {
 		throw new Error(
 			'This is a webpage or another file type. Copy the direct GIF link, or upload the GIF file.'
 		);
 	}
-	return new Blob([bytes.buffer], { type: 'image/gif' });
+	return blob.slice(0, blob.size, 'image/gif');
 }

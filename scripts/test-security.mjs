@@ -635,45 +635,29 @@ try {
 		assert.equal(blob.type, 'image/gif');
 		assert.equal(await blob.text(), 'GIF89atest');
 	});
-	await check('GIF importer rejects webpage responses and oversized downloads', async () => {
-		const signal = new AbortController().signal;
-		await assert.rejects(
-			fetchGifBlob(
-				'https://example.com/',
-				signal,
-				async () => new Response('<html>Not a GIF</html>')
-			),
-			/webpage/
-		);
-		await assert.rejects(
-			fetchGifBlob(
+	await check(
+		'GIF importer rejects webpages and accepts GIF responses over five megabytes',
+		async () => {
+			const signal = new AbortController().signal;
+			await assert.rejects(
+				fetchGifBlob(
+					'https://example.com/',
+					signal,
+					async () => new Response('<html>Not a GIF</html>')
+				),
+				/webpage/
+			);
+			const bytes = new Uint8Array(6 * 1024 * 1024);
+			bytes.set(new TextEncoder().encode('GIF89a'));
+			const blob = await fetchGifBlob(
 				'https://example.com/big.gif',
 				signal,
-				async () => new Response('GIF89a', { headers: { 'content-length': '6000000' } })
-			),
-			/5 MB/
-		);
-		let cancelled = false;
-		await assert.rejects(
-			fetchGifBlob(
-				'https://example.com/stream.gif',
-				signal,
-				async () =>
-					new Response(
-						new ReadableStream({
-							pull(controller) {
-								controller.enqueue(new Uint8Array(1024 * 1024));
-							},
-							cancel() {
-								cancelled = true;
-							}
-						})
-					)
-			),
-			/5 MB/
-		);
-		assert.equal(cancelled, true);
-	});
+				async () => new Response(bytes, { headers: { 'content-length': String(bytes.length) } })
+			);
+			assert.equal(blob.size, bytes.length);
+			assert.equal(blob.type, 'image/gif');
+		}
+	);
 
 	const qrPage = await load('routes/qr-gen/+page.server.ts');
 	await check('QR generator redirects anonymous visitors home and accepts signed-in users', () => {

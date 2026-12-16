@@ -4,10 +4,10 @@ import { parseGIF, decompressFrame } from 'gifuct-js';
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
 import type { ArtisticRequest, ArtisticWorkerRequest } from './artistic-qr';
 import { defaultArtisticStyle, type ArtisticStyle } from '../artistic-style';
-import { maxGifBytes } from '../gif-sources';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
-const MAX_PIXELS = 4_000_000;
+const MAX_GIF_FRAME_PIXELS = 16_000_000;
+const MAX_GIF_DECODE_PIXELS = 180_000_000;
 const MAX_FRAMES = 180;
 const MAX_IMAGE_EDGE = 2000;
 const IMAGE_COMPRESSION_THRESHOLD = 5 * 1024 * 1024;
@@ -17,11 +17,6 @@ function canvas(width: number, height: number) {
 	const context = surface.getContext('2d', { willReadFrequently: true });
 	if (!context) throw new Error('Your browser does not support image rendering.');
 	return { surface, context };
-}
-
-function checkSize(width: number, height: number) {
-	if (!width || !height || width * height > MAX_PIXELS)
-		throw new Error('Background is too large. Resize it to at most 4 megapixels.');
 }
 
 async function prepareBackground(file: File) {
@@ -200,22 +195,44 @@ async function generate(request: ArtisticRequest) {
 	if (!request.animated) {
 		const image = await createImageBitmap(blob);
 		try {
-			checkSize(image.width, image.height);
 			return await render.draw(image).convertToBlob({ type: 'image/png' });
 		} finally {
 			image.close();
 		}
 	}
-	if (blob.size > maxGifBytes) throw new Error('Choose a GIF smaller than 5 MB.');
+	scope.postMessage({ progress: 'Preparing your GIF background…' });
 	const parsed = parseGIF(await blob.arrayBuffer());
 	const { width, height } = parsed.lsd;
-	checkSize(width, height);
 	const frames = parsed.frames.filter((frame) => 'image' in frame);
-	if (!frames.length || frames.length > MAX_FRAMES || width * height * frames.length > 100_000_000)
-		throw new Error(
-			'GIF is too long or too large. Use up to 180 frames and reduce its dimensions.'
-		);
-	const { surface, context } = canvas(width, height);
+	if (!width || !height || !frames.length) throw new Error('This GIF has no usable frames.');
+	if (frames.length > MAX_FRAMES) throw new Error('Choose a GIF with up to 180 frames.');
+
+	let decodePixels = 0;
+	for (const {
+		image: { descriptor: bounds }
+	} of frames) {
+		if (
+			!bounds.width ||
+			!bounds.height ||
+			bounds.left + bounds.width > width ||
+			bounds.top + bounds.height > height
+		)
+			throw new Error('GIF contains an invalid frame. Try another file.');
+		const framePixels = bounds.width * bounds.height;
+		decodePixels += framePixels;
+		if (framePixels > MAX_GIF_FRAME_PIXELS || decodePixels > MAX_GIF_DECODE_PIXELS)
+			throw new Error(
+				'This animation has too many pixels to decode. Try a shorter GIF or lower resolution.'
+			);
+	}
+
+	// Composite only the square crop needed by the QR, at its output resolution or smaller.
+	const sourceSide = Math.min(width, height);
+	const side = Math.min(sourceSide, render.size);
+	const ratio = side / sourceSide;
+	const cropX = (width - sourceSide) / 2;
+	const cropY = (height - sourceSide) / 2;
+	const { surface, context } = canvas(side, side);
 	const encoder = GIFEncoder();
 	// GIF repeat: -1 means play once, 0 forever, positive values repeat that many times.
 	const extension = parsed.frames.find(
@@ -226,7 +243,7 @@ async function generate(request: ArtisticRequest) {
 	const repeat = blocks && blocks.length >= 3 ? blocks[1] | (blocks[2] << 8) : -1;
 	const bg = parsed.gct?.[parsed.lsd.backgroundColorIndex];
 	const clear = () => {
-		context.clearRect(0, 0, width, height);
+		context.clearRect(0, 0, side, side);
 		const first = frames[0].gce;
 		if (
 			bg &&
@@ -236,28 +253,25 @@ async function generate(request: ArtisticRequest) {
 			)
 		) {
 			context.fillStyle = `rgb(${bg[0]},${bg[1]},${bg[2]})`;
-			context.fillRect(0, 0, width, height);
+			context.fillRect(0, 0, side, side);
 		}
 	};
 	clear();
 	for (let i = 0; i < frames.length; i++) {
 		const bounds = frames[i].image.descriptor;
-		if (
-			!bounds.width ||
-			!bounds.height ||
-			bounds.left + bounds.width > width ||
-			bounds.top + bounds.height > height
-		)
-			throw new Error('GIF contains an invalid frame. Try another file.');
+		const x = Math.round((bounds.left - cropX) * ratio);
+		const y = Math.round((bounds.top - cropY) * ratio);
+		const patchWidth = Math.round((bounds.left + bounds.width - cropX) * ratio) - x;
+		const patchHeight = Math.round((bounds.top + bounds.height - cropY) * ratio) - y;
 		const frame = decompressFrame(frames[i], parsed.gct, true);
-		const before = frame.disposalType === 3 ? context.getImageData(0, 0, width, height) : null;
+		const before = frame.disposalType === 3 ? context.getImageData(0, 0, side, side) : null;
 		const patch = canvas(frame.dims.width, frame.dims.height);
 		patch.context.putImageData(
 			new ImageData(new Uint8ClampedArray(frame.patch), frame.dims.width, frame.dims.height),
 			0,
 			0
 		);
-		context.drawImage(patch.surface, frame.dims.left, frame.dims.top);
+		context.drawImage(patch.surface, x, y, patchWidth, patchHeight);
 		render.draw(surface);
 		const rgba = render.context.getImageData(0, 0, render.size, render.size).data;
 		const palette = quantize(rgba, 256);
@@ -269,10 +283,10 @@ async function generate(request: ArtisticRequest) {
 			dispose: 1
 		});
 		if (frame.disposalType === 2) {
-			context.clearRect(frame.dims.left, frame.dims.top, frame.dims.width, frame.dims.height);
+			context.clearRect(x, y, patchWidth, patchHeight);
 			if (bg && frame.transparentIndex !== parsed.lsd.backgroundColorIndex) {
 				context.fillStyle = `rgb(${bg[0]},${bg[1]},${bg[2]})`;
-				context.fillRect(frame.dims.left, frame.dims.top, frame.dims.width, frame.dims.height);
+				context.fillRect(x, y, patchWidth, patchHeight);
 			}
 		} else if (before) context.putImageData(before, 0, 0);
 		scope.postMessage({ progress: `Rendering GIF frame ${i + 1} of ${frames.length}…` });
@@ -284,7 +298,9 @@ async function generate(request: ArtisticRequest) {
 scope.onmessage = async ({ data }: MessageEvent<ArtisticWorkerRequest>) => {
 	try {
 		const blob =
-			'backgroundFile' in data ? await prepareBackground(data.backgroundFile) : await generate(data);
+			'backgroundFile' in data
+				? await prepareBackground(data.backgroundFile)
+				: await generate(data);
 		scope.postMessage({ blob });
 	} catch (error) {
 		scope.postMessage({

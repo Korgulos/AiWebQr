@@ -119,13 +119,7 @@
 				sourceUrl = gif.url;
 			}
 			const blob = await fetchGifBlob(mediaUrl, controller.signal);
-			const image = await new Promise<string>((resolve, reject) => {
-				const reader = new FileReader();
-				reader.onload = () => resolve(String(reader.result));
-				reader.onerror = () => reject(new Error('Unable to read this GIF.'));
-				reader.readAsDataURL(blob);
-			});
-			onSelect(image, sourceUrl);
+			onSelect(URL.createObjectURL(blob), sourceUrl);
 			message = 'GIF selected. Add your link or text, then generate your QR code.';
 		} catch (error) {
 			message =
@@ -280,7 +274,7 @@
 			</button>
 		</form>
 		<p class="text-xs leading-5 text-slate-500">
-			Direct GIF files up to 5 MB. Some websites require downloading the file first.
+			Use a direct GIF link. Some websites require downloading the file first.
 		</p>
 	{/if}
 	{#if busy || message}<p

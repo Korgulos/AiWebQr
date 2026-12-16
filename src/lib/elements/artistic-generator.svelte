@@ -4,7 +4,6 @@
 	import GifPicker from '$lib/elements/gif-picker.svelte';
 	import { generateArtisticImage, prepareArtisticBackground } from '$lib/client/artistic-qr';
 	import { trackAnalytics } from '$lib/client/analytics';
-	import { maxGifBytes } from '$lib/gif-sources';
 	import { artisticContrast, defaultArtisticStyle, type ArtisticStyle } from '$lib/artistic-style';
 	import { onDestroy, untrack } from 'svelte';
 	import { authStore } from '$lib/stores/authStore';
@@ -157,12 +156,7 @@
 			return;
 		}
 		if (file.type === 'image/gif') {
-			if (file.size > maxGifBytes) {
-				error = 'Choose a GIF smaller than 5 MB.';
-				clearBackground();
-			} else {
-				setBackground(URL.createObjectURL(file), true);
-			}
+			setBackground(URL.createObjectURL(file), true);
 			return;
 		}
 		isImporting = true;
@@ -203,8 +197,8 @@
 				</h1>
 				<p class="mt-5 max-w-3xl text-lg leading-8 text-slate-600">
 					Use the GIF QR code generator to turn an animated background into a QR code for digital
-					invitations or event screens. You can also use a photo and download a static PNG for print.
-					Both formats are free to download without an account.
+					invitations or event screens. You can also use a photo and download a static PNG for
+					print. Both formats are free to download without an account.
 				</p>
 				<a
 					href="#artistic-examples"
@@ -479,8 +473,8 @@
 						Create a QR code with a GIF background
 					</h2>
 					<p class="mt-2 leading-7 text-slate-600">
-						Choose a PNG, JPEG or WebP. Large images are resized in your browser. Use a GIF up to
-						5 MB for an animated QR code.
+						Choose a PNG, JPEG or WebP. Use a GIF for an animated QR code. Large backgrounds are
+						resized in your browser.
 					</p>
 				</article>
 				<article class="rounded-2xl border border-slate-200 bg-white p-6">
@@ -640,8 +634,8 @@
 						>
 						<p class="mt-3 leading-7 text-slate-600">
 							Use a PNG, JPEG or WebP for a still background. Large images are resized in your
-							browser. For animation, choose a GIF up to 5 MB, paste a direct GIF link, or pick a
-							GIPHY result. Backgrounds are cropped to a square, so keep the subject near the center.
+							browser. For animation, choose a GIF, paste a direct GIF link, or pick a GIPHY result.
+							Backgrounds are cropped to a square, so keep the subject near the center.
 						</p>
 					</details>
 					<details class="py-4">
