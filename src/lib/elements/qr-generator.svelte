@@ -563,7 +563,7 @@
 						class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
 						aria-labelledby="content-heading"
 					>
-						<h3
+						<h2
 							id="content-heading"
 							class="mb-5 flex items-center gap-3 text-lg font-semibold text-slate-900"
 						>
@@ -571,7 +571,7 @@
 								class="ml-auto text-xs font-medium text-indigo-600"
 								>{contentTypes.find((type) => type.id === contentType)?.label}</span
 							>
-						</h3>
+						</h2>
 						<ContentForm type={contentType} bind:values />
 						{#if hasContent && content.error}<p role="alert" class="mt-3 text-sm text-red-600">
 								{content.error}
