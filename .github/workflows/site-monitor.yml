@@ -1,0 +1,82 @@
+name: Production site monitor
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-site-monitor
+  cancel-in-progress: false
+
+env:
+  SITE_ORIGIN: https://www.qr-gen-me.com
+
+jobs:
+  public-site:
+    name: Availability and crawlability
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14.5 - 3.14'
+      - run: node scripts/check-production-public.mjs
+      - if: always()
+        run: python3 scripts/check-site-seo.py --sitemap | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+  lighthouse:
+    name: Mobile Lighthouse (${{ matrix.page }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        page: [home, artistic, wifi]
+        include:
+          - page: home
+            path: /
+          - page: artistic
+            path: /arte-qr-gen
+          - page: wifi
+            path: /wifi-qr-code-generator
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Collect three mobile reports
+        env:
+          AUDIT_PATH: ${{ matrix.path }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/lighthouse"
+          for run in 1 2 3; do
+            npx --yes lighthouse@13.8.0 "$SITE_ORIGIN$AUDIT_PATH" \
+              --only-categories=performance,seo,accessibility,best-practices \
+              --chrome-flags='--headless --no-sandbox' \
+              --output=json --output-path="$RUNNER_TEMP/lighthouse/$run.json" --quiet
+          done
+      - name: Check budgets
+        env:
+          AUDIT_PATH: ${{ matrix.path }}
+        run: |
+          node scripts/check-lighthouse.mjs "$SITE_ORIGIN$AUDIT_PATH" "$RUNNER_TEMP"/lighthouse/*.json | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-${{ matrix.page }}
+          path: ${{ runner.temp }}/lighthouse/*.json
+          retention-days: 30

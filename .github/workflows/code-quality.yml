@@ -1,0 +1,85 @@
+name: Code quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DATABASE_URL: postgresql://ci:ci@127.0.0.1:1/aiwebqr_ci
+
+jobs:
+  verify:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [Type check, Regression tests, Build and smoke test, Static analysis]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - if: matrix.check == 'Build and smoke test'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14.5 - 3.14'
+      - run: npm ci --no-audit
+
+      - if: matrix.check == 'Type check'
+        run: npm run check
+
+      - if: matrix.check == 'Regression tests'
+        run: |
+          npm test
+          node scripts/test-artistic-modules.mjs
+          node scripts/test-local-time.mjs
+          node scripts/test-scan-analytics.mjs
+
+      - if: matrix.check == 'Build and smoke test'
+        env:
+          RENDER: 'true'
+          HOST: 127.0.0.1
+          PORT: 4173
+          ORIGIN: http://127.0.0.1:4173
+        run: |
+          npm run build
+          node build > "$RUNNER_TEMP/aiwebqr-server.log" 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true; cat "$RUNNER_TEMP/aiwebqr-server.log"' EXIT
+          curl --silent --show-error --fail --retry 10 --retry-connrefused --retry-max-time 30 --max-time 5 "$ORIGIN" -o /dev/null
+          SITE_ORIGIN="$ORIGIN" node scripts/check-production-public.mjs
+          SITE_ORIGIN="$ORIGIN" python3 scripts/check-site-seo.py
+
+      - if: matrix.check == 'Static analysis'
+        run: |
+          status=0
+          npx --no-install eslint src --output-file "$RUNNER_TEMP/eslint.txt" || status=$?
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+          if [ "$status" -eq 1 ]; then
+            echo '::warning::ESLint found errors. See the Static analysis log and artifact.'
+            echo 'ESLint found errors. Download the ESLint report from this run to review them.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f "$RUNNER_TEMP/eslint.txt" ]; then cat "$RUNNER_TEMP/eslint.txt"; fi
+      - if: matrix.check == 'Static analysis' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eslint-report
+          path: ${{ runner.temp }}/eslint.txt
+          retention-days: 14
+      - name: Dependency audit (advisory)
+        if: matrix.check == 'Static analysis' && !cancelled()
+        continue-on-error: true
+        run: npm audit --audit-level=high

@@ -115,6 +115,32 @@ The `test-development-account.mjs`, `test-development-analytics.mjs`, `test-deve
 
 Always scan exported QR codes on target devices before distribution, especially artistic codes, logos, Wi-Fi and contact payloads.
 
+### Automated quality checks
+
+GitHub Actions runs four checks in parallel on pull requests and pushes to `main`.
+The **Code quality** workflow runs Svelte type checks, isolated regression tests, a
+production build with HTTP and metadata smoke checks, and static analysis.
+The build uses a placeholder database URL for anonymous routes. The static
+analysis job reports ESLint findings and npm dependency advisories. Both reports
+are advisory while the existing backlog is open. The run log includes both
+reports, and the workflow also uploads the ESLint report as an artifact.
+
+The **Production site monitor** runs daily at 06:17 UTC and can be run manually
+from the Actions tab. It checks the public site, robots directives and sitemap,
+and audits the homepage, artistic generator and Wi-Fi generator with mobile
+Lighthouse. The crawl checks use Python 3.14.5 or a newer 3.14 patch release for
+robots.txt rule precedence. Each page uses the median of three Lighthouse runs.
+The initial budgets are an SEO score of at least 90, a performance score of at
+least 60, Largest Contentful Paint of at most 4 seconds, and Cumulative Layout
+Shift of at most 0.25.
+Accessibility and best-practices scores are recorded in the run summary alongside
+the budget results. Raw Lighthouse reports are retained for 30 days. The speed
+measurements come from simulated mobile visits.
+
+Both workflows support manual runs once the workflow files are on `main`. Use the
+Actions run summary to review results and GitHub's Actions notification settings
+to receive workflow failure notifications.
+
 ## Deployment and current limits
 
 Configure environment variables for the intended Vercel environment, apply reviewed missing SQL migrations to that environment's database, and verify a preview before production release. Uploads and saved designs require a public Vercel Blob store. Verify each configured OAuth provider through a full browser sign-in flow.
