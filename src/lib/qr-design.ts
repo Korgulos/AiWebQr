@@ -172,7 +172,8 @@ export function eyeShapePath(shape: EyeShape, x: number, y: number, size: number
 	if (shape === 'star') {
 		return (
 			'M ' +
-			fivePointStar(x + size / 2, y + size * 0.52, size * 0.72, size * 0.55)
+			// Keep all five tips inside the SVG rectangle that paints the marker center.
+			fivePointStar(x + size / 2, y + size * 0.53, size * 0.52, size * 0.3)
 				.map(([px, py]) => `${px} ${py}`)
 				.join(' L ') +
 			' Z'

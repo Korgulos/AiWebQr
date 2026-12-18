@@ -144,11 +144,20 @@ try {
 			assert.ok(Math.abs(Math.hypot(x - 0.5, y - 0.55) - (index % 2 ? 0.49 : 0.68)) < 1e-9);
 		}
 	});
-	check('the five-point eye center is one solid contour with ten vertices', () => {
-		const path = eyeShapePath('star', 0, 0, 100, false);
+	check('all five eye-center star tips and recesses fit inside the marker paint', () => {
+		const path = eyeShapePath('star', 10, 20, 100, false);
 		assert.equal((path.match(/M /g) ?? []).length, 1);
 		assert.equal((path.match(/L /g) ?? []).length, 9);
 		assert.ok(path.endsWith(' Z'));
+		const vertices = [...path.matchAll(/[ML] ([\d.]+) ([\d.]+)/g)];
+		assert.equal(vertices.length, 10);
+		for (const [index, [, px, py]] of vertices.entries()) {
+			const x = Number(px);
+			const y = Number(py);
+			assert.ok(x >= 10 && x <= 110 && y >= 20 && y <= 120);
+			const radius = Math.hypot(x - 60, y - 73);
+			assert.ok(index % 2 ? radius < 35 : radius > 48);
+		}
 	});
 	check('Cross body modules have four plus-shaped arms and deeply inset corners', () => {
 		const points = bodyPolygon('cross', 0, 0, 1, 1).split(' ');
