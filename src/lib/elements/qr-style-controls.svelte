@@ -5,6 +5,7 @@
 		eyeFrameShapes,
 		cornerShapePath,
 		eyeShapes,
+		patternedBodyPath,
 		type BodyShape,
 		type EyeShape
 	} from '$lib/qr-design';
@@ -134,7 +135,12 @@
 					onclick={() => (bodyStyle = shape)}
 					><svg viewBox="0 0 36 36" class="size-9" aria-hidden="true">
 						{#each [0, 1, 2] as row}{#each [0, 1, 2] as col}
-								{#if shape === 'diamond' || shape === 'star' || shape === 'cross'}
+								{#if shape === 'alternating-lines' || shape === 'square-dot-mosaic'}
+									<path
+										d={patternedBodyPath(shape, 3 + col * 11, 3 + row * 11, 8, row, col)}
+										fill="currentColor"
+									/>
+								{:else if shape === 'diamond' || shape === 'star' || shape === 'cross'}
 									<polygon
 										points={bodyPolygon(shape, 3 + col * 11, 3 + row * 11, 8, 8)}
 										fill="currentColor"

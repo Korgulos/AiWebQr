@@ -5,6 +5,7 @@ export type ArtisticRequest = {
 	scale: number;
 	dotSize?: number;
 	style?: ArtisticStyle;
+	twoTone?: { threshold: number; contrast: number; minimumVersion: 0 | 4 | 7 | 10 };
 	animated: boolean;
 };
 export type ArtisticWorkerRequest = ArtisticRequest | { backgroundFile: File };

@@ -15,7 +15,9 @@ export const bodyShapes = [
 	'chamfered',
 	'pill-dots',
 	'star',
-	'cross'
+	'cross',
+	'alternating-lines',
+	'square-dot-mosaic'
 ] as const;
 export type BodyShape = (typeof bodyShapes)[number];
 export const eyeShapes = [
@@ -63,7 +65,9 @@ export const baseBodyShape = (shape: BodyShape): DotType =>
 					'chamfered',
 					'pill-dots',
 					'star',
-					'cross'
+					'cross',
+					'alternating-lines',
+					'square-dot-mosaic'
 			  ].includes(shape)
 			? 'square'
 			: (shape as DotType);
@@ -72,6 +76,25 @@ export const hasFrameLabel = (frame: FrameStyle) =>
 export const decoratedHeight = (width: number, frame: FrameStyle) =>
 	width + (hasFrameLabel(frame) ? Math.round(width * 0.16) : 0);
 const ns = 'http://www.w3.org/2000/svg';
+
+export function patternedBodyPath(
+	shape: 'alternating-lines' | 'square-dot-mosaic',
+	x: number,
+	y: number,
+	size: number,
+	row: number,
+	column: number
+) {
+	const alternate = (row + column) % 2 === 0;
+	if (shape === 'square-dot-mosaic' && alternate) {
+		const radius = size * 0.44;
+		const center = y + size / 2;
+		return `M ${x + size / 2 - radius} ${center} a ${radius} ${radius} 0 1 0 ${2 * radius} 0 a ${radius} ${radius} 0 1 0 ${-2 * radius} 0 Z`;
+	}
+	const insetX = shape === 'alternating-lines' && alternate ? size * 0.15 : 0;
+	const insetY = shape === 'alternating-lines' && !alternate ? size * 0.15 : 0;
+	return `M ${x + insetX} ${y + insetY} h ${size - 2 * insetX} v ${size - 2 * insetY} h ${2 * insetX - size} Z`;
+}
 
 function fivePointStar(cx: number, cy: number, radius: number, inner: number) {
 	return Array.from({ length: 10 }, (_, index) => {
@@ -233,7 +256,14 @@ export function decorateQR(svg: SVGElement, size: number, design: QRDecoration) 
 				y = Number(dot.getAttribute('y'));
 			const w = Number(dot.getAttribute('width')),
 				h = Number(dot.getAttribute('height'));
-			if (design.body === 'diamond' || design.body === 'star' || design.body === 'cross') {
+			if (design.body === 'alternating-lines' || design.body === 'square-dot-mosaic') {
+				const path = svg.ownerDocument.createElementNS(ns, 'path');
+				path.setAttribute(
+					'd',
+					patternedBodyPath(design.body, x, y, w, Math.floor(y / h), Math.floor(x / w))
+				);
+				dot.replaceWith(path);
+			} else if (design.body === 'diamond' || design.body === 'star' || design.body === 'cross') {
 				// Keep alternating modules square so the decoder can still follow the grid.
 				const column = Math.floor(x / w);
 				const row = Math.floor(y / h);

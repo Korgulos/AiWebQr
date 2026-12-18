@@ -2,7 +2,11 @@
 	import { artisticExamples } from '$lib/artistic-examples';
 	import Nav from '$lib/elements/nav/nav.svelte';
 	import GifPicker from '$lib/elements/gif-picker.svelte';
-	import { generateArtisticImage, prepareArtisticBackground } from '$lib/client/artistic-qr';
+	import {
+		generateArtisticImage,
+		prepareArtisticBackground,
+		type ArtisticRequest
+	} from '$lib/client/artistic-qr';
 	import { trackAnalytics } from '$lib/client/analytics';
 	import { artisticContrast, defaultArtisticStyle, type ArtisticStyle } from '$lib/artistic-style';
 	import { onDestroy, untrack } from 'svelte';
@@ -48,7 +52,16 @@
 	let scale = $state(4);
 	let dotSize = $state(62.68);
 	let style = $state<ArtisticStyle>({ ...defaultArtisticStyle });
-	const contrast = $derived(artisticContrast(style));
+	let imageMode = $state<'original' | 'two-tone'>('original');
+	let threshold = $state(50);
+	let imageContrast = $state(100);
+	let minimumVersion = $state<NonNullable<ArtisticRequest['twoTone']>['minimumVersion']>(0);
+	const twoTone = $derived(!!backgroundImage && imageMode === 'two-tone');
+	const contrast = $derived(
+		artisticContrast(
+			twoTone ? { ...style, frameColor: style.dark, centerColor: style.dark } : style
+		)
+	);
 	let generatedAnimated = $state(false);
 	let isImporting = $state(false);
 	let backgroundSource = $state<string | null>(null);
@@ -100,6 +113,10 @@
 		dotSize;
 		JSON.stringify(style);
 		backgroundImage;
+		imageMode;
+		threshold;
+		imageContrast;
+		minimumVersion;
 		untrack(() => {
 			if (qrImage) URL.revokeObjectURL(qrImage);
 		});
@@ -126,6 +143,7 @@
 					scale,
 					dotSize,
 					style: { ...style },
+					twoTone: twoTone ? { threshold, contrast: imageContrast, minimumVersion } : undefined,
 					animated: isAnimated && !!backgroundImage
 				},
 				(message) => {
@@ -241,29 +259,29 @@
 					<summary class="cursor-pointer font-semibold text-slate-900">QR style & contrast</summary>
 					<fieldset disabled={isLoading || isImporting} class="mt-4 space-y-4">
 						<legend class="sr-only">Artistic QR appearance</legend>
-						<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-							<label class="block text-sm font-medium text-slate-700"
-								>Marker frame
-								<select
-									bind:value={style.frame}
-									class="mt-1 block w-full rounded-md border border-slate-300 bg-white p-2"
-								>
-									<option value="square">Square</option><option value="rounded">Rounded</option
-									><option value="circle">Circle</option>
-								</select>
-							</label>
-							<label class="block text-sm font-medium text-slate-700"
-								>Marker center
-								<select
-									bind:value={style.center}
-									class="mt-1 block w-full rounded-md border border-slate-300 bg-white p-2"
-								>
-									<option value="square">Square</option><option value="circle">Circle</option>
-								</select>
-							</label>
-						</div>
+						{#if !twoTone}<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+								<label class="block text-sm font-medium text-slate-700"
+									>Marker frame
+									<select
+										bind:value={style.frame}
+										class="mt-1 block w-full rounded-md border border-slate-300 bg-white p-2"
+									>
+										<option value="square">Square</option><option value="rounded">Rounded</option
+										><option value="circle">Circle</option>
+									</select>
+								</label>
+								<label class="block text-sm font-medium text-slate-700"
+									>Marker center
+									<select
+										bind:value={style.center}
+										class="mt-1 block w-full rounded-md border border-slate-300 bg-white p-2"
+									>
+										<option value="square">Square</option><option value="circle">Circle</option>
+									</select>
+								</label>
+							</div>{/if}
 						<div class="grid grid-cols-2 gap-4">
-							{#each [{ key: 'dark', label: 'Dark dots' }, { key: 'light', label: 'Light dots & border' }, { key: 'frameColor', label: 'Marker frame color' }, { key: 'centerColor', label: 'Marker center color' }] as color}
+							{#each twoTone ? [{ key: 'dark', label: 'Dark color' }, { key: 'light', label: 'Light color' }] : [{ key: 'dark', label: 'Dark dots' }, { key: 'light', label: 'Light dots & border' }, { key: 'frameColor', label: 'Marker frame color' }, { key: 'centerColor', label: 'Marker center color' }] as color}
 								<label class="block text-sm font-medium text-slate-700"
 									>{color.label}
 									<input
@@ -302,6 +320,9 @@
 							onclick={() => {
 								style = { ...defaultArtisticStyle };
 								dotSize = 62.68;
+								threshold = 50;
+								imageContrast = 100;
+								minimumVersion = 0;
 							}}
 							class="text-sm font-semibold text-indigo-700 underline">Reset QR style</button
 						>
@@ -336,6 +357,55 @@
 						class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:rounded-full file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100"
 					/>
 				</div>
+
+				{#if backgroundImage}
+					<fieldset disabled={isLoading || isImporting} class="space-y-3">
+						<label class="block text-sm font-medium text-slate-700">
+							Image rendering
+							<select
+								bind:value={imageMode}
+								class="mt-1 block w-full rounded-md border border-slate-300 bg-white p-2"
+							>
+								<option value="original">Original colors</option>
+								<option value="two-tone">Two-tone image</option>
+							</select>
+						</label>
+						{#if twoTone}
+							<label class="block text-sm font-medium text-slate-700">
+								Minimum QR grid
+								<select
+									bind:value={minimumVersion}
+									class="mt-1 block w-full rounded-md border border-slate-300 bg-white p-2"
+								>
+									<option value={0}>Auto · Fits the content</option>
+									<option value={4}>33 × 33 modules</option>
+									<option value={7}>45 × 45 modules</option>
+									<option value={10}>57 × 57 modules</option>
+								</select>
+							</label>
+							<label class="block text-sm font-medium text-slate-700">
+								Image darkness · {threshold}%
+								<input
+									type="range"
+									min="0"
+									max="100"
+									bind:value={threshold}
+									class="mt-1 block w-full"
+								/>
+							</label>
+							<label class="block text-sm font-medium text-slate-700">
+								Image contrast · {imageContrast}%
+								<input
+									type="range"
+									min="50"
+									max="200"
+									bind:value={imageContrast}
+									class="mt-1 block w-full"
+								/>
+							</label>
+						{/if}
+					</fieldset>
+				{/if}
 
 				<GifPicker
 					disabled={isLoading || isImporting}

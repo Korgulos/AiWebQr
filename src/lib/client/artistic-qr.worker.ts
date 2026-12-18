@@ -11,6 +11,42 @@ const MAX_GIF_DECODE_PIXELS = 180_000_000;
 const MAX_FRAMES = 180;
 const MAX_IMAGE_EDGE = 2000;
 const IMAGE_COMPRESSION_THRESHOLD = 5 * 1024 * 1024;
+const DITHER_PATTERN = [
+	[0, 8, 2, 10],
+	[12, 4, 14, 6],
+	[3, 11, 1, 9],
+	[15, 7, 13, 5]
+];
+
+function rgb(hex: string) {
+	return [1, 3, 5].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16));
+}
+
+function ditherImage(
+	context: OffscreenCanvasRenderingContext2D,
+	inset: number,
+	side: number,
+	palette: number[][],
+	threshold: number,
+	contrast: number
+) {
+	const image = context.getImageData(inset, inset, side, side);
+	const pixels = image.data;
+	for (let y = 0; y < side; y++) {
+		for (let x = 0; x < side; x++) {
+			const index = (y * side + x) * 4;
+			const luminance =
+				pixels[index] * 0.2126 + pixels[index + 1] * 0.7152 + pixels[index + 2] * 0.0722;
+			const cutoff = threshold + (DITHER_PATTERN[y % 4][x % 4] - 7.5) * 4;
+			const adjusted = 127.5 + (luminance - 127.5) * contrast;
+			const [red, green, blue] = palette[adjusted < cutoff ? 0 : 1];
+			pixels[index] = red;
+			pixels[index + 1] = green;
+			pixels[index + 2] = blue;
+		}
+	}
+	context.putImageData(image, inset, inset);
+}
 
 function canvas(width: number, height: number) {
 	const surface = new OffscreenCanvas(width, height);
@@ -35,10 +71,22 @@ async function prepareBackground(file: File) {
 	}
 }
 
-function renderer(text: string, scale: number, dotSize: number, style: ArtisticStyle) {
-	const qr = qrcode(0, 'H');
-	qr.addData(text, 'Byte');
-	qr.make();
+function renderer(
+	text: string,
+	scale: number,
+	dotSize: number,
+	style: ArtisticStyle,
+	twoTone?: ArtisticRequest['twoTone']
+) {
+	const makeQR = (version: Parameters<typeof qrcode>[0]) => {
+		const code = qrcode(version, 'H');
+		code.addData(text, 'Byte');
+		code.make();
+		return code;
+	};
+	let qr = makeQR(0);
+	const minimumVersion = twoTone?.minimumVersion ?? 0;
+	if (qr.getModuleCount() < 17 + minimumVersion * 4) qr = makeQR(minimumVersion);
 	const count = qr.getModuleCount();
 	const version = (count - 17) / 4;
 	const alignment: number[] = [];
@@ -49,14 +97,22 @@ function renderer(text: string, scale: number, dotSize: number, style: ArtisticS
 		alignment.push(6);
 		for (let i = positions - 1; i >= 1; i--) alignment.push(count - 7 - (i - 1) * step);
 	}
-	// Three pixels per module keep its center readable, including at the lowest setting.
-	const unit = Math.max(3, Math.min(10, Math.round(scale)));
+	const baseUnit = Math.max(3, Math.min(10, Math.round(scale)));
+	// A finer raster leaves enough pixels for the image around each module center.
+	const unit = twoTone ? baseUnit * 2 + 1 : baseUnit;
 	const size = (count + 8) * unit;
 	const { surface, context } = canvas(size, size);
+	const palette = twoTone ? [rgb(style.dark), rgb(style.light)] : undefined;
+	const threshold = Math.min(100, Math.max(0, twoTone?.threshold ?? 50)) * 2.55;
+	const contrast = Math.min(200, Math.max(50, twoTone?.contrast ?? 100)) / 100;
 	const draw = (background?: OffscreenCanvas | ImageBitmap) => {
 		context.fillStyle = style.light;
 		context.fillRect(0, 0, size, size);
 		if (background) {
+			if (palette) {
+				context.fillStyle = '#ffffff';
+				context.fillRect(4 * unit, 4 * unit, count * unit, count * unit);
+			}
 			const side = Math.min(background.width, background.height);
 			context.drawImage(
 				background,
@@ -69,13 +125,14 @@ function renderer(text: string, scale: number, dotSize: number, style: ArtisticS
 				count * unit,
 				count * unit
 			);
+			if (palette) ditherImage(context, 4 * unit, count * unit, palette, threshold, contrast);
 		}
 		for (let y = 0; y < count; y++)
 			for (let x = 0; x < count; x++) {
 				const finderArea =
 					(x < 8 && y < 8) || (x >= count - 8 && y < 8) || (x < 8 && y >= count - 8);
 				// Draw the entire finder and its white separator below as rounded shapes.
-				if (background && finderArea) continue;
+				if (background && !palette && finderArea) continue;
 				// Both module colors need contrast against a photo; use smaller light dots.
 				const dark = qr.isDark(y, x);
 				const aligned = alignment.some((cx) =>
@@ -103,7 +160,13 @@ function renderer(text: string, scale: number, dotSize: number, style: ArtisticS
 					!background || structural ? unit : Math.max(2, Math.ceil(unit * (dark ? 0.65 : 0.5)));
 				const offset = Math.floor((unit - width) / 2);
 				context.fillStyle = dark ? style.dark : style.light;
-				if (background) {
+				if (background && palette) {
+					// Use odd widths so the scan sample stays at the center of the module.
+					const radius = Math.max(1, Math.round((unit * dotSize) / 360 - 0.5));
+					const core = structural ? unit : radius * 2 + 1;
+					const inset = (unit - core) / 2;
+					context.fillRect((x + 4) * unit + inset, (y + 4) * unit + inset, core, core);
+				} else if (background) {
 					// Keep alignment/timing modules large, but use circles throughout.
 					// Version information uses the selected data-dot size as well.
 					// These patterns become numerous in high-version (dense) QR codes.
@@ -118,7 +181,7 @@ function renderer(text: string, scale: number, dotSize: number, style: ArtisticS
 					context.fill();
 				} else context.fillRect((x + 4) * unit + offset, (y + 4) * unit + offset, width, width);
 			}
-		{
+		if (!palette) {
 			// Keep the standard 7:5:3 finder proportions with rounded frames and round centers.
 			for (const [column, row] of [
 				[0, 0],
@@ -167,7 +230,7 @@ function renderer(text: string, scale: number, dotSize: number, style: ArtisticS
 		}
 		return surface;
 	};
-	return { draw, context, size };
+	return { draw, context, size, palette };
 }
 
 async function generate(request: ArtisticRequest) {
@@ -187,7 +250,8 @@ async function generate(request: ArtisticRequest) {
 		request.text,
 		request.scale,
 		Math.max(25, Math.min(100, request.dotSize ?? 62.68)),
-		style
+		style,
+		request.background ? request.twoTone : undefined
 	);
 	if (!request.background) return render.draw().convertToBlob({ type: 'image/png' });
 	const response = await fetch(request.background);
@@ -274,7 +338,7 @@ async function generate(request: ArtisticRequest) {
 		context.drawImage(patch.surface, x, y, patchWidth, patchHeight);
 		render.draw(surface);
 		const rgba = render.context.getImageData(0, 0, render.size, render.size).data;
-		const palette = quantize(rgba, 256);
+		const palette = render.palette ?? quantize(rgba, 256);
 		const delay = frames[i].gce ? frames[i].gce.delay * 10 : 100;
 		encoder.writeFrame(applyPalette(rgba, palette), render.size, render.size, {
 			palette,
