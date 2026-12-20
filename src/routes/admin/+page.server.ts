@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { error, fail, redirect } from '@sveltejs/kit';
-import { newsPage, newsPages, parseArticleBlocks, requireSiteAdmin } from '$lib/server/news';
+import { newsPage, parseArticleBlocks, requireSiteAdmin } from '$lib/server/news';
 import { managedPagePath } from '$lib/server/site-page-path';
 import { db } from '$lib/server/db';
 import { imageUrl, type ArticleCover } from '$lib/news';
@@ -11,12 +11,9 @@ const editorUrl = (id: string) => `/admin?edit=${encodeURIComponent(id)}`;
 export const load: PageServerLoad = async ({ locals, url }) => {
 	await requireSiteAdmin(locals.user);
 	const id = url.searchParams.get('edit');
-	const [pages, page] = await Promise.all([
-		newsPages(false),
-		id === null ? null : newsPage({ id })
-	]);
+	const page = id === null ? null : await newsPage({ id });
 	if (id !== null && !page) error(404, 'Page not found.');
-	return { pages, page: page ?? null };
+	return { page: page ?? null };
 };
 
 export const actions: Actions = {
@@ -34,7 +31,7 @@ export const actions: Actions = {
 				editing
 			]);
 			if (!removed.length) error(404, 'Page not found.');
-			redirect(303, '/admin');
+			redirect(303, '/admin/articles');
 		}
 		if (editing !== null && intent === 'unpublish') {
 			const changed = await db.query(

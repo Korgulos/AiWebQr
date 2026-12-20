@@ -61,26 +61,14 @@
 		<h1 class="mt-4 text-4xl font-bold tracking-tight">Site administration</h1>
 		<div class="mt-8 grid items-start gap-8 md:grid-cols-[16rem_minmax(0,1fr)]">
 			<nav class="rounded-xl border border-slate-200 bg-white p-5" aria-label="Site pages">
+				<a class="mb-4 block font-semibold text-indigo-700 underline" href="/admin/articles">
+					Articles
+				</a>
 				<a
 					class="font-semibold text-indigo-700 underline"
 					aria-current={!data.page ? 'page' : undefined}
 					href="/admin">New page</a
 				>
-				<ul class="mt-4 space-y-4">
-					{#each data.pages as post (post.id)}
-						<li>
-							<a
-								class="block break-words font-medium text-slate-800 hover:text-indigo-700"
-								aria-current={data.page?.id === post.id ? 'page' : undefined}
-								href="/admin?edit={post.id}">{post.title}</a
-							>
-							<span class="block text-sm text-slate-600"
-								>{post.published_at ? 'Published' : 'Draft'}</span
-							>
-							<span class="block break-all text-sm text-slate-600">{post.path}</span>
-						</li>
-					{/each}
-				</ul>
 			</nav>
 			<section class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 sm:p-8">
 				<h2 class="text-2xl font-bold">{data.page ? 'Edit page' : 'New page'}</h2>
@@ -155,7 +143,7 @@
 						</label>
 						<ArticleEditor
 							initialBlocks={form?.values?.blocks ?? data.page?.blocks ?? []}
-							initialCover={form?.values ? form.values.cover : data.page?.cover ?? null}
+							initialCover={form?.values ? form.values.cover : (data.page?.cover ?? null)}
 							bind:uploading
 						/>
 						<div class="flex flex-wrap gap-3">

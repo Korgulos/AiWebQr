@@ -44,7 +44,7 @@ export function newsPages(publishedOnly: boolean) {
 			? `SELECT slug AS id, path, title, description, published_at, updated_at FROM blog_posts
 			   WHERE published_at IS NOT NULL ORDER BY published_at DESC, path`
 			: `SELECT slug AS id, path, title, description, published_at, updated_at FROM blog_posts
-			   ORDER BY updated_at DESC, path`
+			   ORDER BY COALESCE(published_at, updated_at) DESC, path`
 	);
 }
 
