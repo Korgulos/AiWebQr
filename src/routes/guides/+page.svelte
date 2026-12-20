@@ -7,7 +7,7 @@
 
 <svelte:head><title>{newsTitle}</title></svelte:head>
 <Nav />
-<main class="min-h-[75vh] bg-slate-50 text-slate-900">
+<main class="min-h-[75vh] bg-slate-50 text-slate-900" class:winter-backdrop={data.winterHoliday}>
 	<header class="border-b border-indigo-100 bg-indigo-50">
 		<div class="mx-auto max-w-5xl px-5 py-3 sm:py-4">
 			<h1 class="text-xl font-bold tracking-tight sm:text-2xl">QR code guides</h1>
@@ -27,12 +27,13 @@
 			<div class="grid gap-5 sm:grid-cols-2">
 				{#each data.posts as post (post.id)}
 					<article
-						class="overflow-hidden rounded-2xl border border-slate-200 bg-white motion-safe:transition-shadow hover:shadow-[0_0_16px_rgba(79,70,229,0.16)]"
+						class="overflow-hidden rounded-2xl border border-slate-200 motion-safe:transition-shadow hover:shadow-[0_0_16px_rgba(79,70,229,0.16)]"
+						class:bg-white={!data.winterHoliday}
 					>
 						<a
 							href={post.path}
 							aria-labelledby={'guide-' + post.id}
-							class="block h-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600"
+							class="flex h-full flex-col focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600"
 						>
 							<img
 								src={post.cover}
@@ -42,7 +43,7 @@
 								referrerpolicy="no-referrer"
 								class="aspect-video w-full bg-slate-100 object-cover"
 							/>
-							<div class="p-6 sm:p-8">
+							<div class="grow p-6 sm:p-8" class:winter-guide-card={data.winterHoliday}>
 								<h2
 									id={'guide-' + post.id}
 									class="text-xl font-semibold text-indigo-800"

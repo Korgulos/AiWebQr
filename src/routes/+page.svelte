@@ -22,17 +22,19 @@
 	</Workspace>
 {:else}
 	<Nav />
-	<main>
+	<main class:winter-backdrop={data.winterHoliday}>
 		<section id="generator" aria-labelledby="generator-title">
 			<Generator>
 				{#snippet intro()}
-					<h1 id="generator-title" class="text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">
-						Free QR Code Generator
-					</h1>
-					<p class="mt-3 max-w-lg leading-7 text-slate-600">
-						Create a QR code for a link, Wi-Fi network, or contact. Customize the colors and logo,
-						then download a PNG or SVG without signing up.
-					</p>
+					<div class:winter-scene={data.winterHoliday}>
+						<h1 id="generator-title" class="winter-title text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">
+							Free QR Code Generator
+						</h1>
+						<p class="winter-description mt-3 max-w-lg leading-7 text-slate-600">
+							Create a QR code for a link, Wi-Fi network, or contact. Customize the colors and logo,
+							then download a PNG or SVG without signing up.
+						</p>
+					</div>
 				{/snippet}
 			</Generator>
 		</section>
@@ -68,7 +70,10 @@
 				{/each}
 			</div>
 			<div
-				class="mt-10 flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-slate-900 p-8 text-white"
+				class="mt-10 flex flex-wrap items-center justify-between gap-6 rounded-2xl p-8"
+				class:bg-slate-900={!data.winterHoliday}
+				class:text-white={!data.winterHoliday}
+				class:winter-examples={data.winterHoliday}
 			>
 				<div>
 					<h3 class="text-xl font-semibold">Animated GIF QR code examples</h3>
@@ -86,7 +91,9 @@
 		</section>
 		{#if !$authStore.user}
 			<section
-				class="border-t border-indigo-100 bg-indigo-50 px-4 py-12 text-center"
+				class="border-t border-indigo-100 px-4 py-12 text-center"
+				class:bg-indigo-50={!data.winterHoliday}
+				class:winter-signup={data.winterHoliday}
 				aria-labelledby="signup-heading"
 			>
 				<h2 id="signup-heading" class="text-2xl font-bold text-slate-900">
@@ -104,7 +111,10 @@
 			</section>
 		{/if}
 	</main>
-	<footer class="border-t border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
+	<footer
+		class="border-t border-slate-200 px-4 py-8 text-center text-sm text-slate-500"
+		class:winter-footer={data.winterHoliday}
+	>
 		<nav aria-label="Site information" class="flex flex-wrap justify-center gap-x-5 gap-y-2 underline underline-offset-4">
 			<a href="/guides">Guides</a>
 			<a href="/pricing">Pricing</a>

@@ -17,7 +17,11 @@
 <div class="sticky top-0 z-40" bind:offsetHeight={navHeight}>
 	<Nav />
 </div>
-<main class="bg-white text-slate-900" style:--article-nav-height={`${navHeight}px`}>
+<main
+	class="bg-white text-slate-900"
+	class:winter-backdrop={data.winterHoliday}
+	style:--article-nav-height={`${navHeight}px`}
+>
 	<article
 		class={hasContents
 			? 'mx-auto max-w-6xl px-5 py-12 sm:py-20'
@@ -40,8 +44,10 @@
 		<div class="mt-8 lg:mt-10"><ArticleBlocks blocks={data.post.blocks} showContents /></div>
 		<aside
 			class={hasContents
-				? 'mt-12 rounded-2xl bg-indigo-50 p-6 sm:p-8 lg:flex lg:items-center lg:justify-between lg:gap-8'
-				: 'mt-12 rounded-2xl bg-indigo-50 p-6 sm:p-8'}
+				? 'mt-12 rounded-2xl p-6 sm:p-8 lg:flex lg:items-center lg:justify-between lg:gap-8'
+				: 'mt-12 rounded-2xl p-6 sm:p-8'}
+			class:bg-indigo-50={!data.winterHoliday}
+			class:winter-signup={data.winterHoliday}
 			aria-labelledby="campaign-cta"
 		>
 			<div class={hasContents ? 'max-w-2xl' : undefined}>

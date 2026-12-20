@@ -206,11 +206,14 @@
 	}
 </script>
 
-<main class="mx-auto max-w-[90rem] space-y-6 px-4 py-8 sm:px-8 lg:py-10">
-	<header class="flex flex-wrap items-end justify-between gap-4">
+<main
+	class="mx-auto max-w-[90rem] space-y-6 px-4 py-8 sm:px-8 lg:py-10"
+	class:winter-backdrop={data.winterHoliday}
+>
+	<header class="flex flex-wrap items-end justify-between gap-4" class:winter-scene={data.winterHoliday}>
 		<div>
-			<h1 class="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
-			<p class="mt-2 text-slate-600">
+			<h1 class="winter-title text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
+			<p class="winter-description mt-2 text-slate-600">
 				{statistics
 					? 'See how people open your tracked QR links.'
 					: archive

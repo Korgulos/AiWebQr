@@ -107,6 +107,20 @@
 	const publicRoute = $derived(
 		['/guides', '/signup'].includes(page.route.id ?? '') || Boolean(article)
 	);
+	const showSnow = $derived(
+		data.winterHoliday &&
+			page.status === 200 &&
+			(['/', '/qr-gen', '/arte-qr-gen', '/[tool=qrTool]', '/guides', '/pricing'].includes(page.route.id ?? '') ||
+				Boolean(article))
+	);
+	let snowPaused = $state(false);
+	const snowflakes = Array.from({ length: 22 }, (_, index) => ({
+		left: (index * 37 + 3) % 100,
+		size: 3 + (index % 4),
+		delay: -((index * 1709) % 11000),
+		duration: 8500 + (index % 8) * 900,
+		drift: index % 2 ? 32 : -22
+	}));
 	const social = $derived(socialPages[page.url.pathname] || socialPages['/']);
 	const socialTitle = $derived(
 		article
@@ -190,6 +204,28 @@
 	<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1220" />
 </svelte:head>
 {@render children()}
+{#if showSnow}
+	{#if !snowPaused}
+		<div class="holiday-snow" aria-hidden="true">
+			{#each snowflakes as flake (flake.left)}
+				<span
+					style:left="{flake.left}%"
+					style:--flake-size="{flake.size}px"
+					style:--flake-delay="{flake.delay}ms"
+					style:--flake-duration="{flake.duration}ms"
+					style:--flake-drift="{flake.drift}px"
+				></span>
+			{/each}
+		</div>
+	{/if}
+	<button
+		type="button"
+		class="holiday-snow-toggle fixed bottom-3 right-3 z-40 min-h-11 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+		onclick={() => (snowPaused = !snowPaused)}
+	>
+		{snowPaused ? 'Resume snow' : 'Pause snow'}
+	</button>
+{/if}
 
 {#if showCookiePreferences}
 	{#if page.route.id === '/cookies' || showDetailedPreferences}
@@ -226,3 +262,47 @@
 		</section>
 	{/if}
 {/if}
+
+<style>
+	.holiday-snow {
+		position: fixed;
+		z-index: 45;
+		inset: 0;
+		overflow: hidden;
+		pointer-events: none;
+	}
+
+	.holiday-snow span {
+		position: absolute;
+		top: -0.75rem;
+		width: var(--flake-size);
+		height: var(--flake-size);
+		border-radius: 50%;
+		background: #ffffff;
+		box-shadow: 0 0 3px rgb(54 81 112 / 65%);
+		animation: holiday-snowfall var(--flake-duration) linear var(--flake-delay) infinite;
+	}
+
+	@media (prefers-color-scheme: light) {
+		.holiday-snow span {
+			background: #dcecff;
+			box-shadow: 0 0 2px 1px rgb(54 81 112 / 48%);
+		}
+	}
+
+	@keyframes holiday-snowfall {
+		0% { opacity: 0; }
+		8%, 92% { opacity: 0.85; }
+		100% {
+			transform: translate(var(--flake-drift), calc(100vh + 1.5rem));
+			opacity: 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.holiday-snow,
+		.holiday-snow-toggle {
+			display: none;
+		}
+	}
+</style>

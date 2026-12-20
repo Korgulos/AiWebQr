@@ -2,6 +2,72 @@
 @tailwind components;
 @tailwind utilities;
 
+.winter-backdrop {
+	background-image:
+		linear-gradient(
+			hsl(var(--winter-base, var(--background))),
+			hsl(var(--winter-base, var(--background)) / var(--winter-image-veil, 90%)) 42%
+		),
+		url('/seasonal/winter-holidays.webp');
+	background-position: right bottom;
+	background-size: 100% max(16rem, 33.333vw), max(100%, 48rem) auto;
+	background-repeat: no-repeat;
+}
+
+@media (prefers-color-scheme: light) {
+	.winter-backdrop {
+		--winter-base: 218 42% 95%;
+		--winter-image-veil: 72%;
+		background-color: hsl(var(--winter-base));
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.winter-footer {
+		padding-bottom: 3.5rem;
+	}
+}
+
+.winter-scene {
+	position: relative;
+	isolation: isolate;
+}
+
+.winter-scene::before {
+	position: absolute;
+	z-index: -1;
+	inset: -0.625rem -0.5rem;
+	border-radius: 0.875rem;
+	background:
+		linear-gradient(90deg, #06101f 10%, rgb(6 16 31 / 80%) 55%, rgb(6 16 31 / 15%)),
+		#06101f url('/seasonal/winter-holidays.webp') right center / auto 100% no-repeat;
+	content: '';
+}
+
+.winter-scene .winter-title,
+.winter-scene .winter-description {
+	color: #f8fafc;
+	text-shadow: 0 1px 5px #06101f;
+}
+
+.winter-examples {
+	background-color: hsl(var(--background) / 50%);
+	box-shadow: inset 0 0 0 1px hsl(var(--foreground) / 12%);
+	color: hsl(var(--foreground));
+}
+
+.winter-examples p {
+	color: inherit;
+}
+
+.winter-signup {
+	background-color: hsl(var(--background) / 40%);
+}
+
+.winter-guide-card {
+	background-color: hsl(var(--background) / 80%);
+}
+
 @layer base {
 	:root {
 		--background: 0 0% 100%;

@@ -14,10 +14,12 @@
 	let {
 		fixedContent = '',
 		embedded = false,
+		winterHoliday = false,
 		onSave
 	}: {
 		fixedContent?: string;
 		embedded?: boolean;
+		winterHoliday?: boolean;
 		onSave?: (file: Blob, content: string) => Promise<void>;
 	} = $props();
 	let savingDesign = $state(false),
@@ -203,7 +205,7 @@
 
 {#if !embedded}<Nav bind:this={navigation} />{/if}
 
-<main class="container mx-auto bg-gray-50 p-4">
+<main class="container mx-auto p-4" class:bg-gray-50={!winterHoliday}>
 	<div class="mx-auto max-w-7xl">
 		{#if !embedded}
 			<header class="py-8 sm:py-12">
@@ -729,7 +731,11 @@
 				</div>
 			</section>
 			{#if !$authStore.user}
-				<div class="mt-10 rounded-2xl bg-indigo-50 p-8 text-center">
+				<div
+					class="mt-10 rounded-2xl p-8 text-center"
+					class:bg-indigo-50={!winterHoliday}
+					class:winter-signup={winterHoliday}
+				>
 					<h2 class="text-2xl font-bold text-slate-900">Keep your campaigns in one place</h2>
 					<p class="mx-auto mt-3 max-w-lg leading-7 text-slate-600">
 						Create an account to manage QR campaigns. Artistic QR generation is available without
