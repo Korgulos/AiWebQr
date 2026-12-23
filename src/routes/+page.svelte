@@ -22,7 +22,7 @@
 	</Workspace>
 {:else}
 	<Nav />
-	<main class:winter-backdrop={data.winterHoliday}>
+	<main id="main-content" tabindex="-1" class:winter-backdrop={data.winterHoliday}>
 		<section id="generator" aria-labelledby="generator-title">
 			<Generator>
 				{#snippet intro()}

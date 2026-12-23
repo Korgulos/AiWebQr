@@ -6,6 +6,7 @@
 	const user = $derived(account ?? $authStore.user);
 	import { login, register, logout } from '$lib/auth';
 	import SocialSignIn from '$lib/elements/social-sign-in.svelte';
+	import { onMount } from 'svelte';
 
 	let mobileOpen = $state(false);
 	function accountDropdown(node: HTMLDetailsElement) {
@@ -183,8 +184,47 @@
 		error = null;
 		showRegisterForm = false;
 	}
+
+	function skipToMain(event: MouseEvent) {
+		event.preventDefault();
+		const main = document.querySelector('main');
+		if (main instanceof HTMLElement) {
+			main.tabIndex = -1;
+			main.focus();
+			history.replaceState(null, '', '#main-content');
+		}
+	}
+
+	function showSkipLink(event: FocusEvent) {
+		(event.currentTarget as HTMLElement).classList.add('is-visible');
+	}
+
+	function hideSkipLink(event: FocusEvent) {
+		(event.currentTarget as HTMLElement).classList.remove('is-visible');
+	}
+
+	onMount(() => {
+		const syncSkipLink = () => {
+			requestAnimationFrame(() => {
+				const skipLink = document.querySelector<HTMLAnchorElement>('.skip-link');
+				skipLink?.classList.toggle('is-visible', document.activeElement === skipLink);
+			});
+		};
+		document.addEventListener('keyup', syncSkipLink);
+		syncSkipLink();
+		return () => document.removeEventListener('keyup', syncSkipLink);
+	});
 </script>
 
+<a
+	href="#main-content"
+	onclick={skipToMain}
+	onfocus={showSkipLink}
+	onblur={hideSkipLink}
+	class="skip-link fixed left-4 top-4 z-[100] rounded-md bg-slate-950 px-4 py-3 text-sm font-semibold text-white shadow-lg focus:outline-none focus:ring-4 focus:ring-indigo-300"
+>
+	Skip to main content
+</a>
 <nav class="border-b border-indigo-100 bg-white" aria-label="Main navigation">
 	<div class="w-full px-4 sm:px-6 lg:px-8">
 		<div class="flex min-h-20 items-center justify-between gap-4">

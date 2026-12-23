@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+.skip-link {
+	transform: translateY(calc(-100% - 1.25rem));
+	transition: transform 0.15s ease;
+}
+
+.skip-link.is-visible {
+	transform: translateY(0);
+}
+
 .winter-backdrop {
 	background-image:
 		linear-gradient(
