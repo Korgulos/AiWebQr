@@ -5,4 +5,4 @@
 
 <svelte:head><title>Free Custom QR Code Generator | QR Gen Me</title></svelte:head>
 <Nav />
-<main><Generator /></main>
+<main id="main-content" tabindex="-1"><Generator /></main>

@@ -7,7 +7,7 @@
 
 <svelte:head><title>Pro checkout | QR Gen Me</title></svelte:head>
 <Nav account={data.user ?? undefined} />
-<main class="min-h-[calc(100vh-4rem)] bg-slate-50 px-0 py-8 text-slate-900 sm:px-6 sm:py-12">
+<main id="main-content" tabindex="-1" class="min-h-[calc(100vh-4rem)] bg-slate-50 px-0 py-8 text-slate-900 sm:px-6 sm:py-12">
 	<div class="mx-auto max-w-5xl">
 		<header class="mb-6 px-4 sm:px-0">
 			<a href="/settings" class="text-sm font-semibold text-indigo-700 hover:underline">← Account settings</a>

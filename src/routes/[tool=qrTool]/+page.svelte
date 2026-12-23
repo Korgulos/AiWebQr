@@ -10,7 +10,7 @@
 	<title>{data.tool.title}</title>
 </svelte:head>
 <Nav />
-<main>
+<main id="main-content" tabindex="-1">
 	<header class="border-b border-indigo-100 bg-indigo-50 px-4 py-12 sm:py-16">
 		<div class="mx-auto max-w-5xl">
 			<a href="/" class="text-sm font-semibold text-indigo-700 hover:underline"

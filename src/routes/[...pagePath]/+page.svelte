@@ -18,6 +18,8 @@
 	<Nav />
 </div>
 <main
+	id="main-content"
+	tabindex="-1"
 	class="bg-white text-slate-900"
 	class:winter-backdrop={data.winterHoliday}
 	style:--article-nav-height={`${navHeight}px`}

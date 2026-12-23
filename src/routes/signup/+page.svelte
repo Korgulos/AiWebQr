@@ -13,7 +13,7 @@
 
 <svelte:head><title>Create a Free QR Campaign Account | QR Gen Me</title></svelte:head>
 <Nav showSignup={false} />
-<main class="min-h-[80vh] bg-slate-50 text-slate-900">
+<main id="main-content" tabindex="-1" class="min-h-[80vh] bg-slate-50 text-slate-900">
 	<div
 		class="mx-auto grid max-w-6xl items-start gap-10 px-5 py-12 sm:py-20 lg:grid-cols-[1.2fr_1fr] lg:gap-16"
 	>

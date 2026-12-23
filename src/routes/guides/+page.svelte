@@ -7,7 +7,7 @@
 
 <svelte:head><title>{newsTitle}</title></svelte:head>
 <Nav />
-<main class="min-h-[75vh] bg-slate-50 text-slate-900" class:winter-backdrop={data.winterHoliday}>
+<main id="main-content" tabindex="-1" class="min-h-[75vh] bg-slate-50 text-slate-900" class:winter-backdrop={data.winterHoliday}>
 	<header class="border-b border-indigo-100 bg-indigo-50">
 		<div class="mx-auto max-w-5xl px-5 py-3 sm:py-4">
 			<h1 class="text-xl font-bold tracking-tight sm:text-2xl">QR code guides</h1>

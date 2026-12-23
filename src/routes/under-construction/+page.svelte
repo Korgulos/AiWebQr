@@ -4,7 +4,7 @@
 
 <Nav />
 
-<div class="min-h-screen bg-gradient-to-b from-indigo-50 to-white px-4 py-16">
+<main id="main-content" tabindex="-1" class="min-h-screen bg-gradient-to-b from-indigo-50 to-white px-4 py-16">
   <div class="mx-auto max-w-3xl text-center">
     <div class="mb-8 animate-bounce">
       <svg class="mx-auto size-24 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -29,4 +29,4 @@
       </a>
     </div>
   </div>
-</div>
+</main>

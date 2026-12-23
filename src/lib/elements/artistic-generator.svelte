@@ -205,7 +205,7 @@
 
 {#if !embedded}<Nav bind:this={navigation} />{/if}
 
-<main class="container mx-auto p-4" class:bg-gray-50={!winterHoliday}>
+<main id="main-content" tabindex="-1" class="container mx-auto p-4" class:bg-gray-50={!winterHoliday}>
 	<div class="mx-auto max-w-7xl">
 		{#if !embedded}
 			<header class="py-8 sm:py-12">

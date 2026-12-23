@@ -7,7 +7,7 @@
 	transition: transform 0.15s ease;
 }
 
-.skip-link.is-visible {
+.skip-link:focus {
 	transform: translateY(0);
 }
 
